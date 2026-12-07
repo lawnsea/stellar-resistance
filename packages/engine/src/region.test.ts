@@ -898,10 +898,43 @@ describe("Region construction", () => {
     expect(r.getState().nextInfrastructureNumber).toBe(1);
   });
 
-  test("the regional cell can't build extraction infrastructure", () => {
+  test("the planetary faction's cells can't build extraction infrastructure", () => {
     expect(() =>
       regionWith({ regionalStockpile: 100 }).regionalCell.build("extraction"),
-    ).toThrow("Regional cell r1-cell can't build extraction infrastructure");
+    ).toThrow(
+      "Cell r1-cell belongs to the planetary faction, which can't build extraction infrastructure",
+    );
+    const data = regionWith().getState();
+    const r = new Region(
+      {
+        ...data,
+        cells: [
+          ...data.cells,
+          createCell({
+            id: "gov-1",
+            faction: "gov",
+            region: "r1",
+            stockpile: 100,
+            pops: [pop("c", 100, 1)],
+          }),
+        ],
+      },
+      building,
+    );
+    expect(() => r.cells[1]?.build("extraction")).toThrow(
+      "Cell gov-1 belongs to the planetary faction, which can't build extraction infrastructure",
+    );
+    expect(r.cells[1]?.stockpile).toBe(100);
+    expect(r.infrastructure).toEqual([]);
+  });
+
+  test("a cell can't build where its faction has no pops", () => {
+    const r = regionWith({ resSize: 0, resStockpile: 100 });
+    expect(() => r.cells[0]?.build("production")).toThrow(
+      "Cell res-1 can't build in region r1: its faction has no pops there",
+    );
+    expect(r.cells[0]?.stockpile).toBe(100);
+    expect(r.infrastructure).toEqual([]);
   });
 
   test("a cell can only build in its own region", () => {
@@ -918,48 +951,103 @@ describe("Region construction", () => {
     ).toThrow("Cell c isn't in a region");
   });
 
+  function partial(controller: string, condition: number) {
+    return createInfrastructure(
+      {
+        id: "r1-infra-1",
+        type: "production",
+        controller,
+        built: false,
+        condition,
+      },
+      building,
+    );
+  }
+
+  const work = { ...building.infrastructureBuild.production, initialCost: 0 };
+
   test("operations are paid from the stockpile after saving, in part when short", () => {
     const r = regionWith({ resStockpile: 125, resIncome: 300 });
-    const operation = r.cells[0]?.build("production");
-    // 25 left after the initial cost, plus 100 saved this tick.
+    r.cells[0]?.build("production");
+    // 25 left after the initial cost, plus 100 saved this tick; 50 of it
+    // pays a full tick of work.
     r.tick();
-    expect(operation?.progress).toBe(1);
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.5, 6);
     expect(r.cells[0]?.stockpile).toBeCloseTo(75, 6);
     r.cells[0]?.setIncome(100);
     r.cells[0]?.save(-50);
     r.tick();
-    // 25 of 50.
-    expect(operation?.progress).toBeCloseTo(1.5, 6);
+    // No surplus for the 50 of upkeep it now needs: 0.5 − 0.1 × 0.5. Then
+    // 25 of 50 pays half a tick of work.
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.45 + 0.25, 6);
+    expect(r.cells[0]?.stockpile).toBe(0);
   });
 
-  test("unbuilt infrastructure draws no staff, needs no upkeep, and has no impact", () => {
-    const r = regionWith({ resSize: 0, regionalStockpile: 100 });
-    r.regionalCell.build("production");
+  test("partly built infrastructure is paid upkeep scaled by its condition, and no more", () => {
+    const r = regionWith({
+      infrastructure: [partial("res", 0.5)],
+      resIncome: 1000,
+    });
+    r.tick();
+    // 100 reserved; 900 pooled; 50 of upkeep holds it at 0.5, and half the
+    // 850 left is saved.
+    expect(r.infrastructure[0]?.condition).toBe(0.5);
+    expect(r.cells[0]?.stockpile).toBeCloseTo(425, 6);
+  });
+
+  test("unbuilt infrastructure draws no staff and has no impact", () => {
+    const r = regionWith({ infrastructure: [partial("gov", 0.9)], resSize: 0 });
     r.tick();
     expect(r.production).toBeCloseTo(1000, 6);
     expect(r.infrastructure[0]?.built).toBe(false);
-    expect(r.infrastructure[0]?.condition).toBe(1);
   });
 
   test("a finished build operation builds its infrastructure in time for that tick's production", () => {
-    const r = regionWith({ resSize: 0, regionalStockpile: 200 });
-    r.regionalCell.build("production");
-    r.tick(2);
+    const r = regionWith({
+      infrastructure: [partial("gov", 0.6)],
+      resSize: 0,
+      regionalStockpile: 50,
+    });
+    r.regionalCell.startOperation("build", "r1-infra-1", work);
+    // Unpaid upkeep: 0.6 − 0.1 × 0.6 = 0.54, then half of it is built.
+    r.tick();
     expect(r.regionalCell.operations).toEqual([]);
     expect(r.infrastructure[0]?.built).toBe(true);
+    expect(r.infrastructure[0]?.condition).toBe(1);
     // 900 working × (1 + 0.5).
     expect(r.production).toBeCloseTo(1350, 6);
   });
 
-  test("losing its presence cancels the operation and the unbuilt infrastructure reverts", () => {
-    const r = regionWith({ resStockpile: 100 });
+  test("losing its presence cancels the operation and the partly built infrastructure reverts", () => {
+    const r = regionWith({ infrastructure: [partial("res", 0.5)] });
     const cell = r.cells[0];
     if (!cell) throw new Error("cell missing");
-    cell.build("production");
+    cell.startOperation("build", "r1-infra-1", work);
     cell.setState({ ...cell.getState(), pops: [] });
     r.tick();
     expect(cell.operations).toEqual([]);
     expect(r.infrastructure[0]?.controllerId).toBe("gov");
     expect(r.infrastructure[0]?.built).toBe(false);
+    // The regional cell has no surplus for its upkeep.
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.45, 6);
+  });
+
+  test("the regional cell's operations are cancelled when the planetary faction loses its presence", () => {
+    const r = regionWith({ regionalStockpile: 100 });
+    r.regionalCell.build("production");
+    r.regionalCell.setState({ ...r.regionalCell.getState(), pops: [] });
+    r.tick();
+    expect(r.regionalCell.operations).toEqual([]);
+  });
+
+  test("unbuilt infrastructure nothing is building is destroyed below the threshold", () => {
+    // 0.055 − 0.1 × 0.055 = 0.0495.
+    const abandoned = regionWith({ infrastructure: [partial("res", 0.055)] });
+    abandoned.tick();
+    expect(abandoned.infrastructure).toEqual([]);
+    const started = regionWith({ infrastructure: [partial("res", 0)] });
+    started.cells[0]?.startOperation("build", "r1-infra-1", work);
+    started.tick();
+    expect(started.infrastructure).toHaveLength(1);
   });
 });

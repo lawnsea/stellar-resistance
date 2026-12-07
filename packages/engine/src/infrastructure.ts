@@ -1,6 +1,9 @@
 import { defaultConfig, type EngineConfig } from "./config";
 import type { Stateful, Tickable } from "./traits";
 
+// Build work comes in 1/duration steps, whose sum can fall just short of 1.0.
+const BUILD_TOLERANCE = 1e-9;
+
 export type InfrastructureType = "production" | "extraction";
 
 export interface InfrastructureState {
@@ -24,12 +27,12 @@ export function createInfrastructure(
   config: EngineConfig = defaultConfig,
 ): InfrastructureState {
   const { id, type, controller } = fields;
-  const condition = fields.condition ?? 1;
-  const upkeepBudget = fields.upkeepBudget ?? config.infrastructureUpkeep[type];
   const built = fields.built ?? true;
-  if (!(condition > 0 && condition <= 1)) {
+  const condition = fields.condition ?? (built ? 1 : 0);
+  const upkeepBudget = fields.upkeepBudget ?? config.infrastructureUpkeep[type];
+  if (!(condition >= 0 && condition <= 1)) {
     throw new Error(
-      `Infrastructure ${id} condition must be in (0, 1], got ${condition}`,
+      `Infrastructure ${id} condition must be in [0, 1], got ${condition}`,
     );
   }
   if (!(upkeepBudget >= 0) || !Number.isFinite(upkeepBudget)) {
@@ -42,9 +45,7 @@ export function createInfrastructure(
 
 export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
   private _state: InfrastructureState;
-  // Undefined until upkeep is offered, so infrastructure built after this
-  // tick's distribution keeps its condition.
-  private upkeep: number | undefined;
+  private upkeep = 0;
   private readonly config: EngineConfig;
 
   constructor(
@@ -75,8 +76,12 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
     return this._state.upkeepBudget;
   }
 
-  get upkeepRequirement(): number {
+  get fullUpkeep(): number {
     return this.config.infrastructureUpkeep[this._state.type];
+  }
+
+  get upkeepRequirement(): number {
+    return this.fullUpkeep * this._state.condition;
   }
 
   get built(): boolean {
@@ -105,15 +110,26 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
     this.upkeep = upkeep;
   }
 
+  // Raises an unbuilt piece's condition by build work, and builds it at 1.0.
+  construct(amount: number): void {
+    if (this.built) {
+      return;
+    }
+    const condition = this._state.condition + amount;
+    this._state =
+      condition >= 1 - BUILD_TOLERANCE
+        ? { ...this._state, condition: 1, built: true }
+        : { ...this._state, condition };
+  }
+
   tick(n = 1): void {
-    const upkeep = this.upkeep;
-    this.upkeep = undefined;
     for (let i = 0; i < n; i++) {
-      if (!this.built || upkeep === undefined) {
-        continue;
-      }
-      const requirement = this.upkeepRequirement;
-      const satisfied = requirement > 0 ? upkeep / requirement : 1;
+      const full = this.fullUpkeep;
+      const paid = full > 0 ? this.upkeep / full : 1;
+      // Upkeep only holds an unbuilt piece; building it takes an operation.
+      const satisfied = this.built
+        ? paid
+        : Math.min(paid, this._state.condition);
       const delta = satisfied - this._state.condition;
       const efficiency =
         delta < 0

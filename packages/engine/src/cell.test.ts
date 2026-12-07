@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { Cell, createCell, createOperation, createPop, Pop } from "./index";
+import {
+  Cell,
+  createCell,
+  createInfrastructure,
+  createOperation,
+  createPop,
+  createRegion,
+  Pop,
+  Region,
+} from "./index";
 
 const member = createPop({ id: "p1", size: 100, expectedStandardOfLiving: 1 });
 const cell = createCell({
@@ -106,24 +115,88 @@ describe("Cell operations", () => {
     expect(cell.stockpile).toBe(99);
   });
 
+  // A cell in a region with unbuilt pieces "a" and "b" for it to build.
+  function building(stockpile: number) {
+    const region = new Region(
+      createRegion({
+        id: "r1",
+        type: "urban",
+        productionCap: 1e9,
+        cells: [createCell({ id: "c1", faction: "res", region: "r1" })],
+        infrastructure: ["a", "b"].map((id) =>
+          createInfrastructure({
+            id,
+            type: "production",
+            controller: "res",
+            built: false,
+          }),
+        ),
+      }),
+    );
+    const cell = region.cells[0];
+    if (!cell) throw new Error("cell missing");
+    cell.save(stockpile);
+    const condition = (id: string) =>
+      region.infrastructure.find((item) => item.id === id)?.condition;
+    return { cell, condition };
+  }
+
   test("runs its operations from its stockpile, cut by the same share when short", () => {
-    const cell = funded(275);
-    const a = cell.startOperation("build", "a", costs);
-    const b = cell.startOperation("build", "b", { ...costs, perTickCost: 100 });
-    // 75 left for 150 of per-tick costs.
+    const { cell, condition } = building(275);
+    cell.startOperation("build", "a", costs);
+    cell.startOperation("build", "b", { ...costs, perTickCost: 100 });
+    // 75 left for 150 of per-tick costs: half of a tick of work, 1/2 each.
     expect(cell.runOperations()).toEqual([]);
-    expect(a.progress).toBeCloseTo(0.5, 6);
-    expect(b.progress).toBeCloseTo(0.5, 6);
-    expect(cell.stockpile).toBeCloseTo(0, 6);
+    expect(condition("a")).toBeCloseTo(0.25, 6);
+    expect(condition("b")).toBeCloseTo(0.25, 6);
+    expect(cell.stockpile).toBe(0);
+  });
+
+  test("a short stockpile is spent to exactly 0", () => {
+    // 31.124 against 75.22 + 35.66 leaves -3.6e-15 by subtraction.
+    const { cell } = building(31.124);
+    cell.startOperation("build", "a", {
+      ...costs,
+      initialCost: 0,
+      perTickCost: 75.22,
+    });
+    cell.startOperation("build", "b", {
+      ...costs,
+      initialCost: 0,
+      perTickCost: 35.66,
+    });
+    cell.runOperations();
+    expect(cell.stockpile).toBe(0);
   });
 
   test("returns and removes operations that finish", () => {
-    const cell = funded(1000);
+    const { cell } = building(1000);
     const operation = cell.startOperation("build", "a", costs);
     expect(cell.runOperations()).toEqual([]);
     expect(cell.runOperations()).toEqual([operation]);
     expect(cell.operations).toEqual([]);
     expect(cell.stockpile).toBe(800);
+  });
+
+  test("generated operation ids skip ones already in use", () => {
+    const cell = new Cell(
+      createCell({
+        id: "c1",
+        faction: "res",
+        region: "r1",
+        stockpile: 1000,
+        operations: [
+          createOperation({
+            id: "c1-op-1",
+            type: "build",
+            target: "a",
+            ...costs,
+          }),
+        ],
+      }),
+    );
+    expect(cell.startOperation("build", "b", costs).id).toBe("c1-op-2");
+    expect(cell.getState().nextOperationNumber).toBe(3);
   });
 
   test("saves into its stockpile", () => {

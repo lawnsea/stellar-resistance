@@ -118,7 +118,11 @@ export class Cell implements Stateful<CellState> {
         `Cell ${this.id} can't afford the initial cost of ${costs.initialCost} from its stockpile of ${this._state.stockpile}`,
       );
     }
-    const n = this._state.nextOperationNumber;
+    const taken = new Set(this._operations.map((operation) => operation.id));
+    let n = this._state.nextOperationNumber;
+    while (taken.has(`${this.id}-op-${n}`)) {
+      n++;
+    }
     const operation = new Operation(
       createOperation({ id: `${this.id}-op-${n}`, type, target, ...costs }),
       this,
@@ -134,19 +138,21 @@ export class Cell implements Stateful<CellState> {
 
   // Pays each operation's per-tick cost from the stockpile, all cut by the
   // same share when short, advances them, and returns the ones that finish.
+  // A short stockpile is spent to exactly 0, which subtracting the share's
+  // cost could miss by rounding.
   runOperations(): Operation[] {
     const total = this._operations.reduce(
       (sum, operation) => sum + operation.perTickCost,
       0,
     );
-    const share = total > 0 ? Math.min(1, this._state.stockpile / total) : 0;
+    const share = total > 0 ? Math.min(1, this._state.stockpile / total) : 1;
     for (const operation of this._operations) {
       operation.receive(operation.perTickCost * share);
       operation.tick();
     }
     this._state = {
       ...this._state,
-      stockpile: this._state.stockpile - total * share,
+      stockpile: share < 1 ? 0 : this._state.stockpile - total,
     };
     const finished = this._operations.filter((operation) => operation.done);
     this._operations = this._operations.filter((operation) => !operation.done);

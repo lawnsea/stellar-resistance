@@ -301,9 +301,17 @@ export class Region implements Stateful<RegionState>, Tickable {
     if (cell.region !== this) {
       throw new Error(`Cell ${cell.id} isn't in region ${this.id}`);
     }
-    if (type === "extraction" && cell === this._regionalCell) {
+    if (
+      type === "extraction" &&
+      cell.factionId === this._regionalCell.factionId
+    ) {
       throw new Error(
-        `Regional cell ${cell.id} can't build extraction infrastructure`,
+        `Cell ${cell.id} belongs to the planetary faction, which can't build extraction infrastructure`,
+      );
+    }
+    if (!this.presentFactions().has(cell.factionId)) {
+      throw new Error(
+        `Cell ${cell.id} can't build in region ${this.id}: its faction has no pops there`,
       );
     }
     const taken = new Set(this._infrastructure.map((item) => item.id));
@@ -332,10 +340,10 @@ export class Region implements Stateful<RegionState>, Tickable {
   tick(n = 1): void {
     for (let i = 0; i < n; i++) {
       this.distribute();
-      this.runOperations();
       this.tickPops();
       this.splitAndRemove();
       this.tickInfrastructure();
+      this.runOperations();
       this.produce();
       this.extract();
     }
@@ -366,13 +374,19 @@ export class Region implements Stateful<RegionState>, Tickable {
       );
       const pool = remainders.reduce((sum, r) => sum + r, 0);
       const owned = this._infrastructure.filter(
-        (item) => item.controllerId === faction && item.built,
+        (item) => item.controllerId === faction,
       );
-      const budget = owned.reduce((sum, item) => sum + item.upkeepBudget, 0);
+      // Upkeep beyond what holds an unbuilt piece would be wasted on it.
+      const asks = owned.map((item) =>
+        item.built
+          ? item.upkeepBudget
+          : Math.min(item.upkeepBudget, item.upkeepRequirement),
+      );
+      const budget = asks.reduce((sum, ask) => sum + ask, 0);
       const paidShare = budget > 0 ? Math.min(1, pool / budget) : 0;
-      for (const item of owned) {
-        item.receive(item.upkeepBudget * paidShare);
-      }
+      owned.forEach((item, i) => {
+        item.receive((asks[i] ?? 0) * paidShare);
+      });
       const leftover = pool - budget * paidShare;
       cells.forEach((cell, i) => {
         const need = needs[i] ?? 0;
@@ -392,13 +406,16 @@ export class Region implements Stateful<RegionState>, Tickable {
 
   private runOperations(): void {
     for (const cell of [this._regionalCell, ...this._cells]) {
-      for (const operation of cell.runOperations()) {
-        const item = this._infrastructure.find(
-          (candidate) => candidate.id === operation.target,
-        );
-        item?.setState({ ...item.getState(), built: true });
-      }
+      cell.runOperations();
     }
+  }
+
+  private presentFactions(): Set<string> {
+    return new Set(
+      [this._regionalCell, ...this._cells]
+        .filter((cell) => cell.pops.length > 0)
+        .map((cell) => cell.factionId),
+    );
   }
 
   private tickPops(): void {
@@ -414,23 +431,28 @@ export class Region implements Stateful<RegionState>, Tickable {
   }
 
   private tickInfrastructure(): void {
-    const present = new Set(
-      [this._regionalCell, ...this._cells]
-        .filter((cell) => cell.pops.length > 0)
-        .map((cell) => cell.factionId),
-    );
+    const present = this.presentFactions();
+    const cells = [this._regionalCell, ...this._cells];
     const planetaryFaction = this._regionalCell.factionId;
     for (const item of this._infrastructure) {
       if (!present.has(item.controllerId)) {
         item.setState({ ...item.getState(), controller: planetaryFaction });
-        for (const cell of this._cells) {
+        for (const cell of cells) {
           cell.cancelOperations(item.id);
         }
       }
       item.tick();
     }
-    this._infrastructure = this._infrastructure.filter(
-      (item) => !item.destroyed,
+    const building = new Set(
+      cells.flatMap((cell) => cell.operations.map((op) => op.target)),
+    );
+    // Unbuilt pieces start below the threshold, so they're only destroyed
+    // once no operation is building them.
+    this._infrastructure = this._infrastructure.filter((item) =>
+      item.built
+        ? !item.destroyed
+        : building.has(item.id) ||
+          item.condition >= this.config.destructionThreshold,
     );
   }
 

@@ -2,7 +2,9 @@
 
 Infrastructure is built in a region and controlled by a faction. Each piece has a type, which is production or extraction for now. A faction keeps control only while it has a presence in the region, meaning a cell there with at least one pop; when it loses its presence, control reverts to the region's planetary faction.
 
-Infrastructure needs upkeep, in units of production per tick, set per type. Each piece has an upkeep budget, which defaults to its type's requirement. Each tick, the controlling faction's [cells](cell.md) in the region pay the budgets from their income, after reserving enough for their pops' needs. A piece's condition runs from 0.0 to 1.0. Each tick, its condition moves toward the share of its requirement it received (upkeep ÷ requirement, which can exceed 1.0): down by [`neglectEfficiency`](../../architecture/engine/engine-config.md) × the gap when the share is lower, and up by [`repairEfficiency`](../../architecture/engine/engine-config.md) × the gap when it's higher, never above 1.0. So a piece paid half its upkeep tick after tick settles near 0.5. Below [`destructionThreshold`](../../architecture/engine/engine-config.md) it's destroyed and removed.
+A piece's condition runs from 0.0 to 1.0. It's the one measure of how much of the piece there is: while the piece is being built it's how complete the piece is, and once it's built, what it's lost is damage.
+
+Infrastructure needs upkeep, in units of production per tick. Each type has a full upkeep, and a piece's upkeep requirement is its full upkeep × its condition: what it takes to hold its condition steady. Each piece has an upkeep budget, which defaults to its type's full upkeep. Each tick, the controlling faction's [cells](cell.md) in the region pay the budgets from their income, after reserving enough for their pops' needs. Each tick, a piece's condition moves toward the share of its full upkeep it received (upkeep ÷ full upkeep, which can exceed 1.0): down by [`neglectEfficiency`](../../architecture/engine/engine-config.md) × the gap when the share is lower, and up by [`repairEfficiency`](../../architecture/engine/engine-config.md) × the gap when it's higher, never above 1.0. So paying a piece its requirement holds it, paying part of it slows its decline, paying more than it repairs it, and a piece paid half its full upkeep tick after tick settles near 0.5. Below [`destructionThreshold`](../../architecture/engine/engine-config.md) it's destroyed and removed.
 
 Infrastructure also needs staff, a number of people set per type. Staff come from the pops in the controlling faction's cells in the region, drawn in proportion to size; if the faction has fewer people than all its infrastructure needs, every piece is staffed at the same share. Staff still consume but don't produce. Each piece's impact is scaled by the share staffed × its condition:
 
@@ -11,7 +13,7 @@ Infrastructure also needs staff, a number of people set per type. Staff come fro
 
 ## Construction
 
-A [cell](cell.md) builds infrastructure in its region with a build [operation](operation.md), and its faction controls the new piece; the regional cell can't build extraction infrastructure. The piece exists from the start but isn't built until the operation finishes. Until then it draws no staff, needs no upkeep, has no impact, and its condition doesn't change. Control of an unbuilt piece reverts to the planetary faction like control of built infrastructure, which cancels its operation and leaves it unbuilt.
+A [cell](cell.md) builds infrastructure in its region with a build [operation](operation.md), and its faction controls the new piece. A cell can only build where its faction has pops, and the planetary faction's cells can't build extraction infrastructure. The piece exists from the start, unbuilt at condition 0.0, and the operation raises its condition; at 1.0 it's built and the operation finishes. Until then it draws no staff and has no impact, but it needs upkeep like a built piece, scaled by its condition, so a stalled build decays unless its upkeep is paid. Upkeep only holds an unbuilt piece: it's never paid more than its requirement, and paying more doesn't raise its condition. An unbuilt piece that no operation is building is destroyed when its condition falls below the destruction threshold. Control of an unbuilt piece reverts to the planetary faction like control of built infrastructure, which cancels its operation and leaves it unbuilt at its current condition.
 
 ## API
 
@@ -26,7 +28,7 @@ A piece of infrastructure's plain data.
 | `id` | `string` | Unique identifier |
 | `type` | `InfrastructureType` | The kind of infrastructure |
 | `controller` | `string` | The id of the [faction](faction.md) that controls it |
-| `condition` | `number` | In (0.0, 1.0]; 1.0 is intact |
+| `condition` | `number` | In [0.0, 1.0]; 1.0 is intact or, while unbuilt, complete |
 | `upkeepBudget` | `number` | Units of production it's paid per tick when available; at least 0.0 |
 | `built` | `boolean` | Whether it's finished; false while its build operation runs |
 
@@ -36,8 +38,8 @@ A piece of infrastructure's plain data.
 
 ### `createInfrastructure(fields: InfrastructureFields, config?: EngineConfig): InfrastructureState`
 
-Creates a piece of infrastructure's data. `InfrastructureFields` is `InfrastructureState` with `condition`, `upkeepBudget`, and `built` optional; they default to 1.0, the type's [`infrastructureUpkeep`](../../architecture/engine/engine-config.md), and true. Throws if `condition` isn't in (0.0, 1.0] or `upkeepBudget` is below 0.0.
+Creates a piece of infrastructure's data. `InfrastructureFields` is `InfrastructureState` with `condition`, `upkeepBudget`, and `built` optional; they default to 1.0 (0.0 when `built` is false), the type's [`infrastructureUpkeep`](../../architecture/engine/engine-config.md), and true. Throws if `condition` isn't in [0.0, 1.0] or `upkeepBudget` is below 0.0.
 
 ### `class Infrastructure`
 
-Implements [`Stateful<InfrastructureState>` and `Tickable`](../../architecture/engine/game.md). Constructed with `new Infrastructure(state, config?)`. Getters: `id`, `type`, `controllerId`, `condition`, `upkeepBudget`, `upkeepRequirement` (its type's upkeep), `staffRequirement` (its type's staff), `built`, and `destroyed`. `receive(upkeep)` offers it this tick's upkeep; `tick(n = 1)` damages or repairs it by that upkeep. Infrastructure that's unbuilt, or that wasn't offered upkeep this tick because it was built after distribution, keeps its condition. Its [region](region.md) holds it and reverts its control when needed.
+Implements [`Stateful<InfrastructureState>` and `Tickable`](../../architecture/engine/game.md). Constructed with `new Infrastructure(state, config?)`. Getters: `id`, `type`, `controllerId`, `condition`, `upkeepBudget`, `fullUpkeep` (its type's upkeep), `upkeepRequirement` (its full upkeep × its condition), `staffRequirement` (its type's staff), `built`, and `destroyed` (built and below the destruction threshold). `receive(upkeep)` offers it upkeep, which it keeps until offered more; `tick(n = 1)` damages or repairs it by that upkeep, never raising an unbuilt piece's condition. `construct(amount)` raises an unbuilt piece's condition by `amount` and builds it at 1.0. Its [region](region.md) holds it, reverts its control, and removes destroyed pieces.

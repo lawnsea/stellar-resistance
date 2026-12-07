@@ -1,4 +1,5 @@
 import type { Cell } from "./cell";
+import type { Infrastructure } from "./infrastructure";
 import type { Stateful, Tickable } from "./traits";
 
 export type OperationType = "build";
@@ -13,16 +14,10 @@ export interface OperationState extends OperationCosts {
   readonly id: string;
   readonly type: OperationType;
   readonly target: string;
-  readonly progress: number;
 }
 
-export interface OperationFields extends Omit<OperationState, "progress"> {
-  readonly progress?: number;
-}
-
-export function createOperation(fields: OperationFields): OperationState {
+export function createOperation(fields: OperationState): OperationState {
   const { id, type, target, initialCost, duration, perTickCost } = fields;
-  const progress = fields.progress ?? 0;
   for (const [name, value] of [
     ["initial cost", initialCost],
     ["per-tick cost", perTickCost],
@@ -38,12 +33,7 @@ export function createOperation(fields: OperationFields): OperationState {
       `Operation ${id} duration must be a positive number, got ${duration}`,
     );
   }
-  if (!(progress >= 0 && progress <= duration)) {
-    throw new Error(
-      `Operation ${id} progress must be in [0, ${duration}], got ${progress}`,
-    );
-  }
-  return { id, type, target, initialCost, duration, perTickCost, progress };
+  return { id, type, target, initialCost, duration, perTickCost };
 }
 
 export class Operation implements Stateful<OperationState>, Tickable {
@@ -80,12 +70,15 @@ export class Operation implements Stateful<OperationState>, Tickable {
     return this._state.perTickCost;
   }
 
-  get progress(): number {
-    return this._state.progress;
+  // What a build operation is building, found in its cell's region.
+  get targetInfrastructure(): Infrastructure | undefined {
+    return this._cell?.region?.infrastructure.find(
+      (item) => item.id === this._state.target,
+    );
   }
 
   get done(): boolean {
-    return this._state.progress >= this._state.duration;
+    return this.targetInfrastructure?.built ?? false;
   }
 
   get cell(): Cell | undefined {
@@ -104,13 +97,16 @@ export class Operation implements Stateful<OperationState>, Tickable {
     this.payment = payment;
   }
 
+  // Each payment pays for one tick: further ticks without one do no work.
   tick(n = 1): void {
     for (let i = 0; i < n; i++) {
       const { perTickCost, duration } = this._state;
       const share =
-        perTickCost > 0 ? Math.min(1, this.payment / perTickCost) : 1;
-      const progress = Math.min(duration, this._state.progress + share);
-      this._state = { ...this._state, progress };
+        perTickCost > 0
+          ? Math.min(1, Math.max(0, this.payment / perTickCost))
+          : 1;
+      this.payment = 0;
+      this.targetInfrastructure?.construct(share / duration);
     }
   }
 }
