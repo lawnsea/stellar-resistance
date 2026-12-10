@@ -34,11 +34,23 @@ describe("createInfrastructure", () => {
     expect([worn.condition, worn.upkeepBudget]).toEqual([0.5, 150]);
   });
 
-  test.each([-0.1, 1.1, Number.NaN])("rejects condition %s", (condition) => {
-    expect(() => createInfrastructure({ ...plant, condition }, config)).toThrow(
-      "Infrastructure i1 condition must be in [0, 1]",
-    );
-  });
+  test.each([0, -0.1, 1.1, Number.NaN])(
+    "rejects condition %s when built",
+    (condition) => {
+      expect(() =>
+        createInfrastructure({ ...plant, condition }, config),
+      ).toThrow("Infrastructure i1 condition must be in (0, 1] when built");
+    },
+  );
+
+  test.each([1, -0.1, Number.NaN])(
+    "rejects condition %s when unbuilt",
+    (condition) => {
+      expect(() =>
+        createInfrastructure({ ...plant, built: false, condition }, config),
+      ).toThrow("Infrastructure i1 condition must be in [0, 1) when unbuilt");
+    },
+  );
 
   test.each([-1, Number.NaN])("rejects upkeep budget %s", (upkeepBudget) => {
     expect(() =>
@@ -128,9 +140,12 @@ describe("Infrastructure", () => {
 describe("Unbuilt infrastructure", () => {
   test("createInfrastructure defaults to built", () => {
     expect(plant.built).toBe(true);
-    expect(createInfrastructure({ ...plant, built: false }, config).built).toBe(
-      false,
-    );
+    expect(
+      createInfrastructure(
+        { ...plant, built: false, condition: undefined },
+        config,
+      ).built,
+    ).toBe(false);
   });
 
   function unbuilt(condition?: number): Infrastructure {

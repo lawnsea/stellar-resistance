@@ -985,14 +985,26 @@ describe("Region construction", () => {
 
   test("partly built infrastructure is paid upkeep scaled by its condition, and no more", () => {
     const r = regionWith({
+      infrastructure: [partial("res", 0.25)],
+      resIncome: 1000,
+    });
+    r.cells[0]?.startOperation("build", "r1-infra-1", work);
+    r.tick();
+    // 100 reserved; 900 pooled; 25 of upkeep holds it at 0.25, and half the
+    // 875 left is saved. Then 50 of it pays a tick of work.
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.75, 6);
+    expect(r.cells[0]?.stockpile).toBeCloseTo(437.5 - 50, 6);
+  });
+
+  test("unbuilt infrastructure nothing is building isn't paid upkeep", () => {
+    const r = regionWith({
       infrastructure: [partial("res", 0.5)],
       resIncome: 1000,
     });
     r.tick();
-    // 100 reserved; 900 pooled; 50 of upkeep holds it at 0.5, and half the
-    // 850 left is saved.
-    expect(r.infrastructure[0]?.condition).toBe(0.5);
-    expect(r.cells[0]?.stockpile).toBeCloseTo(425, 6);
+    // 0.5 − 0.1 × 0.5; all 900 pooled is left, and half is saved.
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.45, 6);
+    expect(r.cells[0]?.stockpile).toBeCloseTo(450, 6);
   });
 
   test("unbuilt infrastructure draws no staff and has no impact", () => {

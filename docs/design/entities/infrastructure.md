@@ -13,7 +13,7 @@ Infrastructure also needs staff, a number of people set per type. Staff come fro
 
 ## Construction
 
-A [cell](cell.md) builds infrastructure in its region with a build [operation](operation.md), and its faction controls the new piece. A cell can only build where its faction has pops, and the planetary faction's cells can't build extraction infrastructure. The piece exists from the start, unbuilt at condition 0.0, and the operation raises its condition; at 1.0 it's built and the operation finishes. Until then it draws no staff and has no impact, but it needs upkeep like a built piece, scaled by its condition, so a stalled build decays unless its upkeep is paid. Upkeep only holds an unbuilt piece: it's never paid more than its requirement, and paying more doesn't raise its condition. An unbuilt piece that no operation is building is destroyed when its condition falls below the destruction threshold. Control of an unbuilt piece reverts to the planetary faction like control of built infrastructure, which cancels its operation and leaves it unbuilt at its current condition.
+A [cell](cell.md) builds infrastructure in its region with a build [operation](operation.md), and its faction controls the new piece. A cell can only build where its faction has pops, and the planetary faction's cells can't build extraction infrastructure. The piece exists from the start, unbuilt at condition 0.0, and the operation raises its condition; at 1.0 it's built and the operation finishes. Until then it draws no staff and has no impact, but it needs upkeep like a built piece, scaled by its condition, so a stalled build decays unless its upkeep is paid. Upkeep only holds an unbuilt piece: it's never paid more than its requirement, and paying more doesn't raise its condition. An unbuilt piece that no operation is building isn't paid upkeep, so it decays, and it's destroyed when its condition falls below the destruction threshold. Control of an unbuilt piece reverts to the planetary faction like control of built infrastructure, which cancels its operation and leaves it unbuilt at its current condition, to decay.
 
 ## API
 
@@ -38,7 +38,7 @@ A piece of infrastructure's plain data.
 
 ### `createInfrastructure(fields: InfrastructureFields, config?: EngineConfig): InfrastructureState`
 
-Creates a piece of infrastructure's data. `InfrastructureFields` is `InfrastructureState` with `condition`, `upkeepBudget`, and `built` optional; they default to 1.0 (0.0 when `built` is false), the type's [`infrastructureUpkeep`](../../architecture/engine/engine-config.md), and true. Throws if `condition` isn't in [0.0, 1.0] or `upkeepBudget` is below 0.0.
+Creates a piece of infrastructure's data. `InfrastructureFields` is `InfrastructureState` with `condition`, `upkeepBudget`, and `built` optional; they default to 1.0 (0.0 when `built` is false), the type's [`infrastructureUpkeep`](../../architecture/engine/engine-config.md), and true. Throws if `condition` isn't in (0.0, 1.0] for a built piece or [0.0, 1.0) for an unbuilt one, or if `upkeepBudget` is below 0.0.
 
 ### `class Infrastructure`
 

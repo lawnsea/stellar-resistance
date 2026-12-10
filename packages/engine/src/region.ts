@@ -357,8 +357,12 @@ export class Region implements Stateful<RegionState>, Tickable {
         cell,
       ]);
     }
+    const building = this.buildingTargets();
+    // Upkeep holds an unbuilt piece only while something is building it.
+    const upkept = (item: Infrastructure) =>
+      byFaction.has(item.controllerId) && (item.built || building.has(item.id));
     for (const item of this._infrastructure) {
-      if (!byFaction.has(item.controllerId)) {
+      if (!upkept(item)) {
         item.receive(0);
       }
     }
@@ -374,7 +378,7 @@ export class Region implements Stateful<RegionState>, Tickable {
       );
       const pool = remainders.reduce((sum, r) => sum + r, 0);
       const owned = this._infrastructure.filter(
-        (item) => item.controllerId === faction,
+        (item) => item.controllerId === faction && upkept(item),
       );
       // Upkeep beyond what holds an unbuilt piece would be wasted on it.
       const asks = owned.map((item) =>
@@ -410,6 +414,14 @@ export class Region implements Stateful<RegionState>, Tickable {
     }
   }
 
+  private buildingTargets(): Set<string> {
+    return new Set(
+      [this._regionalCell, ...this._cells].flatMap((cell) =>
+        cell.operations.map((operation) => operation.target),
+      ),
+    );
+  }
+
   private presentFactions(): Set<string> {
     return new Set(
       [this._regionalCell, ...this._cells]
@@ -443,9 +455,7 @@ export class Region implements Stateful<RegionState>, Tickable {
       }
       item.tick();
     }
-    const building = new Set(
-      cells.flatMap((cell) => cell.operations.map((op) => op.target)),
-    );
+    const building = this.buildingTargets();
     // Unbuilt pieces start below the threshold, so they're only destroyed
     // once no operation is building them.
     this._infrastructure = this._infrastructure.filter((item) =>

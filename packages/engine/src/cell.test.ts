@@ -116,7 +116,7 @@ describe("Cell operations", () => {
   });
 
   // A cell in a region with unbuilt pieces "a" and "b" for it to build.
-  function building(stockpile: number) {
+  function building(stockpile: number, start = 0) {
     const region = new Region(
       createRegion({
         id: "r1",
@@ -129,6 +129,7 @@ describe("Cell operations", () => {
             type: "production",
             controller: "res",
             built: false,
+            condition: start,
           }),
         ),
       }),
@@ -176,6 +177,22 @@ describe("Cell operations", () => {
     expect(cell.runOperations()).toEqual([operation]);
     expect(cell.operations).toEqual([]);
     expect(cell.stockpile).toBe(800);
+  });
+
+  test("an operation's last tick is charged only what finishing takes", () => {
+    // 0.1 left at 1/2 a tick: 0.2 of 50.
+    const { cell } = building(1000, 0.9);
+    const operation = cell.startOperation("build", "a", costs);
+    expect(cell.runOperations()).toEqual([operation]);
+    expect(cell.stockpile).toBeCloseTo(1000 - 100 - 10, 6);
+  });
+
+  test("an operation whose target can't be found is dropped without being charged", () => {
+    const cell = funded(1000);
+    cell.startOperation("build", "a", costs);
+    expect(cell.runOperations()).toEqual([]);
+    expect(cell.operations).toEqual([]);
+    expect(cell.stockpile).toBe(900);
   });
 
   test("generated operation ids skip ones already in use", () => {

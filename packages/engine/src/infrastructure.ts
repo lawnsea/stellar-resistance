@@ -30,9 +30,13 @@ export function createInfrastructure(
   const built = fields.built ?? true;
   const condition = fields.condition ?? (built ? 1 : 0);
   const upkeepBudget = fields.upkeepBudget ?? config.infrastructureUpkeep[type];
-  if (!(condition >= 0 && condition <= 1)) {
+  if (
+    built
+      ? !(condition > 0 && condition <= 1)
+      : !(condition >= 0 && condition < 1)
+  ) {
     throw new Error(
-      `Infrastructure ${id} condition must be in [0, 1], got ${condition}`,
+      `Infrastructure ${id} condition must be in ${built ? "(0, 1]" : "[0, 1)"} when ${built ? "built" : "unbuilt"}, got ${condition}`,
     );
   }
   if (!(upkeepBudget >= 0) || !Number.isFinite(upkeepBudget)) {

@@ -122,6 +122,14 @@ describe("Operation", () => {
     expect(target.condition).toBeCloseTo(0.25, 6);
   });
 
+  test("it needs its per-tick cost each tick, but on its last only what finishing takes", () => {
+    expect(building(0).operation.tickCost).toBe(50);
+    expect(building(0.75).operation.tickCost).toBeCloseTo(50, 6);
+    // 0.1 left at 1/4 a tick: 0.4 of a tick's cost.
+    expect(building(0.9).operation.tickCost).toBeCloseTo(20, 6);
+    expect(new Operation(build).tickCost).toBe(50);
+  });
+
   test("it's done when its target is built", () => {
     const { operation, target } = tickWith(50, 0.75);
     expect(target.built).toBe(true);

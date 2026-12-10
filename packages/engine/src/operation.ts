@@ -77,6 +77,14 @@ export class Operation implements Stateful<OperationState>, Tickable {
     );
   }
 
+  // The share of its per-tick cost it needs this tick: on its last tick, only
+  // what finishing its target takes.
+  get tickCost(): number {
+    const { perTickCost, duration } = this._state;
+    const condition = this.targetInfrastructure?.condition ?? 0;
+    return perTickCost * Math.min(1, Math.max(0, (1 - condition) * duration));
+  }
+
   get done(): boolean {
     return this.targetInfrastructure?.built ?? false;
   }
