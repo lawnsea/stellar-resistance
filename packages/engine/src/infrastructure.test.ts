@@ -22,6 +22,7 @@ describe("createInfrastructure", () => {
       controller: "gov",
       condition: 1,
       upkeepBudget: 100,
+      built: true,
     });
   });
 
@@ -33,11 +34,23 @@ describe("createInfrastructure", () => {
     expect([worn.condition, worn.upkeepBudget]).toEqual([0.5, 150]);
   });
 
-  test.each([0, -0.1, 1.1, Number.NaN])("rejects condition %s", (condition) => {
-    expect(() => createInfrastructure({ ...plant, condition }, config)).toThrow(
-      "Infrastructure i1 condition must be in (0, 1]",
-    );
-  });
+  test.each([0, -0.1, 1.1, Number.NaN])(
+    "rejects condition %s when built",
+    (condition) => {
+      expect(() =>
+        createInfrastructure({ ...plant, condition }, config),
+      ).toThrow("Infrastructure i1 condition must be in (0, 1] when built");
+    },
+  );
+
+  test.each([1, -0.1, Number.NaN])(
+    "rejects condition %s when unbuilt",
+    (condition) => {
+      expect(() =>
+        createInfrastructure({ ...plant, built: false, condition }, config),
+      ).toThrow("Infrastructure i1 condition must be in [0, 1) when unbuilt");
+    },
+  );
 
   test.each([-1, Number.NaN])("rejects upkeep budget %s", (upkeepBudget) => {
     expect(() =>
@@ -54,14 +67,20 @@ describe("Infrastructure", () => {
     return item;
   }
 
-  test("exposes its fields and its type's upkeep requirement", () => {
+  test("exposes its fields and its type's upkeep", () => {
     const item = new Infrastructure(plant, config);
     expect(item.id).toBe("i1");
     expect(item.type).toBe("production");
     expect(item.controllerId).toBe("gov");
     expect(item.condition).toBe(1);
     expect(item.upkeepBudget).toBe(100);
+    expect(item.fullUpkeep).toBe(100);
     expect(item.upkeepRequirement).toBe(100);
+  });
+
+  test("its upkeep requirement scales with its condition", () => {
+    const item = new Infrastructure({ ...plant, condition: 0.3 }, config);
+    expect(item.upkeepRequirement).toBeCloseTo(30, 6);
   });
 
   test("upkeep matching its condition leaves its condition unchanged", () => {
@@ -103,11 +122,82 @@ describe("Infrastructure", () => {
     ).toBe(false);
   });
 
+  test("a tick it wasn't offered upkeep damages it like one paid nothing", () => {
+    const item = new Infrastructure({ ...plant, condition: 0.5 }, config);
+    item.tick();
+    expect(item.condition).toBeCloseTo(0.4, 6);
+  });
+
   test("gets and sets its state", () => {
     const item = new Infrastructure(plant, config);
     const other = { ...plant, controller: "res" };
     item.setState(other);
     expect(item.controllerId).toBe("res");
     expect(item.getState()).toBe(other);
+  });
+});
+
+describe("Unbuilt infrastructure", () => {
+  test("createInfrastructure defaults to built", () => {
+    expect(plant.built).toBe(true);
+    expect(
+      createInfrastructure(
+        { ...plant, built: false, condition: undefined },
+        config,
+      ).built,
+    ).toBe(false);
+  });
+
+  function unbuilt(condition?: number): Infrastructure {
+    return new Infrastructure(
+      createInfrastructure({ ...plant, built: false, condition }, config),
+      config,
+    );
+  }
+
+  test("it starts at condition 0", () => {
+    expect(unbuilt().condition).toBe(0);
+  });
+
+  test("upkeep matching its condition holds it, and less damages it", () => {
+    const held = unbuilt(0.5);
+    held.receive(50);
+    held.tick();
+    expect(held.condition).toBe(0.5);
+    const neglected = unbuilt(0.5);
+    neglected.receive(30);
+    neglected.tick();
+    expect(neglected.condition).toBeCloseTo(0.5 - 0.2 * (0.5 - 0.3), 6);
+  });
+
+  test("upkeep beyond its condition doesn't build it", () => {
+    const item = unbuilt(0.5);
+    item.receive(1000);
+    item.tick();
+    expect(item.condition).toBe(0.5);
+    expect(item.built).toBe(false);
+  });
+
+  test("it isn't destroyed by itself below the threshold; its region decides", () => {
+    expect(unbuilt(0.01).destroyed).toBe(false);
+  });
+
+  test("construction raises its condition and builds it at 1.0", () => {
+    const item = unbuilt();
+    for (let i = 0; i < 9; i++) {
+      item.construct(0.1);
+    }
+    expect(item.condition).toBeCloseTo(0.9, 6);
+    expect(item.built).toBe(false);
+    // Ten tenths sum to just under 1.0 in floating point.
+    item.construct(0.1);
+    expect(item.condition).toBe(1);
+    expect(item.built).toBe(true);
+  });
+
+  test("construction doesn't repair built infrastructure", () => {
+    const item = new Infrastructure({ ...plant, condition: 0.5 }, config);
+    item.construct(0.25);
+    expect(item.condition).toBe(0.5);
   });
 });

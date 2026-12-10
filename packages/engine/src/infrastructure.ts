@@ -1,6 +1,9 @@
 import { defaultConfig, type EngineConfig } from "./config";
 import type { Stateful, Tickable } from "./traits";
 
+// Build work comes in 1/duration steps, whose sum can fall just short of 1.0.
+const BUILD_TOLERANCE = 1e-9;
+
 export type InfrastructureType = "production" | "extraction";
 
 export interface InfrastructureState {
@@ -9,12 +12,14 @@ export interface InfrastructureState {
   readonly controller: string;
   readonly condition: number;
   readonly upkeepBudget: number;
+  readonly built: boolean;
 }
 
 export interface InfrastructureFields
-  extends Omit<InfrastructureState, "condition" | "upkeepBudget"> {
+  extends Pick<InfrastructureState, "id" | "type" | "controller"> {
   readonly condition?: number;
   readonly upkeepBudget?: number;
+  readonly built?: boolean;
 }
 
 export function createInfrastructure(
@@ -22,11 +27,16 @@ export function createInfrastructure(
   config: EngineConfig = defaultConfig,
 ): InfrastructureState {
   const { id, type, controller } = fields;
-  const condition = fields.condition ?? 1;
+  const built = fields.built ?? true;
+  const condition = fields.condition ?? (built ? 1 : 0);
   const upkeepBudget = fields.upkeepBudget ?? config.infrastructureUpkeep[type];
-  if (!(condition > 0 && condition <= 1)) {
+  if (
+    built
+      ? !(condition > 0 && condition <= 1)
+      : !(condition >= 0 && condition < 1)
+  ) {
     throw new Error(
-      `Infrastructure ${id} condition must be in (0, 1], got ${condition}`,
+      `Infrastructure ${id} condition must be in ${built ? "(0, 1]" : "[0, 1)"} when ${built ? "built" : "unbuilt"}, got ${condition}`,
     );
   }
   if (!(upkeepBudget >= 0) || !Number.isFinite(upkeepBudget)) {
@@ -34,7 +44,7 @@ export function createInfrastructure(
       `Infrastructure ${id} upkeep budget must be at least 0, got ${upkeepBudget}`,
     );
   }
-  return { id, type, controller, condition, upkeepBudget };
+  return { id, type, controller, condition, upkeepBudget, built };
 }
 
 export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
@@ -70,8 +80,16 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
     return this._state.upkeepBudget;
   }
 
-  get upkeepRequirement(): number {
+  get fullUpkeep(): number {
     return this.config.infrastructureUpkeep[this._state.type];
+  }
+
+  get upkeepRequirement(): number {
+    return this.fullUpkeep * this._state.condition;
+  }
+
+  get built(): boolean {
+    return this._state.built;
   }
 
   get staffRequirement(): number {
@@ -79,7 +97,9 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
   }
 
   get destroyed(): boolean {
-    return this._state.condition < this.config.destructionThreshold;
+    return (
+      this.built && this._state.condition < this.config.destructionThreshold
+    );
   }
 
   getState(): InfrastructureState {
@@ -94,10 +114,26 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
     this.upkeep = upkeep;
   }
 
+  // Raises an unbuilt piece's condition by build work, and builds it at 1.0.
+  construct(amount: number): void {
+    if (this.built) {
+      return;
+    }
+    const condition = this._state.condition + amount;
+    this._state =
+      condition >= 1 - BUILD_TOLERANCE
+        ? { ...this._state, condition: 1, built: true }
+        : { ...this._state, condition };
+  }
+
   tick(n = 1): void {
     for (let i = 0; i < n; i++) {
-      const requirement = this.upkeepRequirement;
-      const satisfied = requirement > 0 ? this.upkeep / requirement : 1;
+      const full = this.fullUpkeep;
+      const paid = full > 0 ? this.upkeep / full : 1;
+      // Upkeep only holds an unbuilt piece; building it takes an operation.
+      const satisfied = this.built
+        ? paid
+        : Math.min(paid, this._state.condition);
       const delta = satisfied - this._state.condition;
       const efficiency =
         delta < 0

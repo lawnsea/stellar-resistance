@@ -1,6 +1,12 @@
 import { Cell, type CellState, createCell } from "./cell";
 import { defaultConfig, type EngineConfig } from "./config";
-import { Infrastructure, type InfrastructureState } from "./infrastructure";
+import {
+  createInfrastructure,
+  Infrastructure,
+  type InfrastructureState,
+  type InfrastructureType,
+} from "./infrastructure";
+import type { Operation } from "./operation";
 import { exactSize, type Pop, type PopState } from "./pop";
 import type { Stateful, Tickable } from "./traits";
 
@@ -14,6 +20,7 @@ export interface RegionState {
   readonly regionalCell: CellState;
   readonly cells: readonly CellState[];
   readonly infrastructure: readonly InfrastructureState[];
+  readonly nextInfrastructureNumber: number;
 }
 
 export interface RegionFields {
@@ -24,6 +31,7 @@ export interface RegionFields {
   readonly pops?: readonly PopState[];
   readonly cells?: readonly CellState[];
   readonly infrastructure?: readonly InfrastructureState[];
+  readonly nextInfrastructureNumber?: number;
 }
 
 export function createRegion(
@@ -67,6 +75,7 @@ export function createRegion(
     regionalCell: { ...regionalCell, income: regionalIncome },
     cells: cells.map((cell, i) => ({ ...cell, income: incomes[i] ?? 0 })),
     infrastructure,
+    nextInfrastructureNumber: fields.nextInfrastructureNumber ?? 1,
   };
 }
 
@@ -99,7 +108,8 @@ function computeStaffing(
   const planetaryFaction = region.regionalCell.faction;
   const active = region.infrastructure.filter(
     (item) =>
-      item.type !== "extraction" || item.controller !== planetaryFaction,
+      item.built &&
+      (item.type !== "extraction" || item.controller !== planetaryFaction),
   );
   const sizes = cells.map(sizeOf);
   const factionSize = new Map<string, number>();
@@ -287,12 +297,53 @@ export class Region implements Stateful<RegionState>, Tickable {
     );
   }
 
+  build(cell: Cell, type: InfrastructureType): Operation {
+    if (cell.region !== this) {
+      throw new Error(`Cell ${cell.id} isn't in region ${this.id}`);
+    }
+    if (
+      type === "extraction" &&
+      cell.factionId === this._regionalCell.factionId
+    ) {
+      throw new Error(
+        `Cell ${cell.id} belongs to the planetary faction, which can't build extraction infrastructure`,
+      );
+    }
+    if (!this.presentFactions().has(cell.factionId)) {
+      throw new Error(
+        `Cell ${cell.id} can't build in region ${this.id}: its faction has no pops there`,
+      );
+    }
+    const taken = new Set(this._infrastructure.map((item) => item.id));
+    let n = this._state.nextInfrastructureNumber;
+    while (taken.has(`${this.id}-infra-${n}`)) {
+      n++;
+    }
+    const id = `${this.id}-infra-${n}`;
+    const operation = cell.startOperation(
+      "build",
+      id,
+      this.config.infrastructureBuild[type],
+    );
+    const item = new Infrastructure(
+      createInfrastructure(
+        { id, type, controller: cell.factionId, built: false },
+        this.config,
+      ),
+      this.config,
+    );
+    this._state = { ...this._state, nextInfrastructureNumber: n + 1 };
+    this._infrastructure = [...this._infrastructure, item];
+    return operation;
+  }
+
   tick(n = 1): void {
     for (let i = 0; i < n; i++) {
       this.distribute();
       this.tickPops();
       this.splitAndRemove();
       this.tickInfrastructure();
+      this.runOperations();
       this.produce();
       this.extract();
     }
@@ -306,8 +357,12 @@ export class Region implements Stateful<RegionState>, Tickable {
         cell,
       ]);
     }
+    const building = this.buildingTargets();
+    // Upkeep holds an unbuilt piece only while something is building it.
+    const upkept = (item: Infrastructure) =>
+      byFaction.has(item.controllerId) && (item.built || building.has(item.id));
     for (const item of this._infrastructure) {
-      if (!byFaction.has(item.controllerId)) {
+      if (!upkept(item)) {
         item.receive(0);
       }
     }
@@ -323,19 +378,27 @@ export class Region implements Stateful<RegionState>, Tickable {
       );
       const pool = remainders.reduce((sum, r) => sum + r, 0);
       const owned = this._infrastructure.filter(
-        (item) => item.controllerId === faction,
+        (item) => item.controllerId === faction && upkept(item),
       );
-      const budget = owned.reduce((sum, item) => sum + item.upkeepBudget, 0);
+      // Upkeep beyond what holds an unbuilt piece would be wasted on it.
+      const asks = owned.map((item) =>
+        item.built
+          ? item.upkeepBudget
+          : Math.min(item.upkeepBudget, item.upkeepRequirement),
+      );
+      const budget = asks.reduce((sum, ask) => sum + ask, 0);
       const paidShare = budget > 0 ? Math.min(1, pool / budget) : 0;
-      for (const item of owned) {
-        item.receive(item.upkeepBudget * paidShare);
-      }
+      owned.forEach((item, i) => {
+        item.receive((asks[i] ?? 0) * paidShare);
+      });
       const leftover = pool - budget * paidShare;
       cells.forEach((cell, i) => {
         const need = needs[i] ?? 0;
         const returned =
           pool > 0 ? (leftover * (remainders[i] ?? 0)) / pool : 0;
-        const forPops = (reserves[i] ?? 0) + returned;
+        const saved = returned * this.config.savingsRate;
+        cell.save(saved);
+        const forPops = (reserves[i] ?? 0) + returned - saved;
         for (const pop of cell.pops) {
           pop.receive(
             need > 0 ? (forPops * exactSize(pop.getState())) / need : 0,
@@ -343,6 +406,28 @@ export class Region implements Stateful<RegionState>, Tickable {
         }
       });
     }
+  }
+
+  private runOperations(): void {
+    for (const cell of [this._regionalCell, ...this._cells]) {
+      cell.runOperations();
+    }
+  }
+
+  private buildingTargets(): Set<string> {
+    return new Set(
+      [this._regionalCell, ...this._cells].flatMap((cell) =>
+        cell.operations.map((operation) => operation.target),
+      ),
+    );
+  }
+
+  private presentFactions(): Set<string> {
+    return new Set(
+      [this._regionalCell, ...this._cells]
+        .filter((cell) => cell.pops.length > 0)
+        .map((cell) => cell.factionId),
+    );
   }
 
   private tickPops(): void {
@@ -358,20 +443,26 @@ export class Region implements Stateful<RegionState>, Tickable {
   }
 
   private tickInfrastructure(): void {
-    const present = new Set(
-      [this._regionalCell, ...this._cells]
-        .filter((cell) => cell.pops.length > 0)
-        .map((cell) => cell.factionId),
-    );
+    const present = this.presentFactions();
+    const cells = [this._regionalCell, ...this._cells];
     const planetaryFaction = this._regionalCell.factionId;
     for (const item of this._infrastructure) {
       if (!present.has(item.controllerId)) {
         item.setState({ ...item.getState(), controller: planetaryFaction });
+        for (const cell of cells) {
+          cell.cancelOperations(item.id);
+        }
       }
       item.tick();
     }
-    this._infrastructure = this._infrastructure.filter(
-      (item) => !item.destroyed,
+    const building = this.buildingTargets();
+    // Unbuilt pieces start below the threshold, so they're only destroyed
+    // once no operation is building them.
+    this._infrastructure = this._infrastructure.filter((item) =>
+      item.built
+        ? !item.destroyed
+        : building.has(item.id) ||
+          item.condition >= this.config.destructionThreshold,
     );
   }
 

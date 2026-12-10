@@ -15,6 +15,13 @@ export {
   type InfrastructureType,
 } from "./infrastructure";
 export {
+  createOperation,
+  Operation,
+  type OperationCosts,
+  type OperationState,
+  type OperationType,
+} from "./operation";
+export {
   createPlanet,
   Planet,
   type PlanetFields,
