@@ -19,7 +19,20 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @stellar-resistance/web exec playwright install --with-deps chromium
+      - id: playwright
+        name: Get the Playwright version
+        run: echo "version=$(pnpm --filter @stellar-resistance/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      # The browser download is cached per Playwright version; the OS packages
+      # it needs still install every run.
+      - id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @stellar-resistance/web exec playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @stellar-resistance/web exec playwright install-deps chromium
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
