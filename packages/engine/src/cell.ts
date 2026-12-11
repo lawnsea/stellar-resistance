@@ -205,7 +205,7 @@ export class Cell implements Stateful<CellState> {
       if (size < 1) {
         return [];
       }
-      if (size > this.config.maxPopSize) {
+      if (size > this.config.Pop.maxSize) {
         const half = size / 2;
         return [1, 2].map(
           (part) =>

@@ -15,7 +15,7 @@ A pop's plain data.
 | Field | Type | Description |
 |---|---|---|
 | `id` | `string` | Unique identifier |
-| `size` | `number` | Number of people; an integer from 1 to [`maxPopSize`](../../architecture/engine/engine-config.md), rounded down from the engine's internal size |
+| `size` | `number` | Number of people; an integer from 1 to [`Pop.maxSize`](../../architecture/engine/engine-config.md#pop), rounded down from the engine's internal size |
 | `actualStandardOfLiving` | `number` | Share of production received this tick ÷ size; at least 0.0 |
 | `expectedStandardOfLiving` | `number` | At least 0.0 |
 
@@ -33,14 +33,14 @@ Returns `expected + (actual − expected) × expectationAdjustmentRate`.
 
 ### `birthRate(standardOfLiving: number, config?: EngineConfig): number`
 
-Births per person per tick. Both rate formulas use a shared curve, D(x, k) = ln(1 + k·x) / ln(1 + k), which rises with diminishing returns from 0 at x = 0 to 1 at x = 1. With s the standard of living, b [`baseBirthRate`](../../architecture/engine/engine-config.md), and the prosperity and deprivation responses (r) and curvatures (k) from the config:
+Births per person per tick. Both rate formulas use a shared curve, D(x, k) = ln(1 + k·x) / ln(1 + k), which rises with diminishing returns from 0 at x = 0 to 1 at x = 1. With s the standard of living, b [`Pop.baseBirthRate`](../../architecture/engine/engine-config.md#pop), and the prosperity and deprivation responses (r) and curvatures (k) from the config:
 
 - s ≥ 1: b × (1 + r_prosperity × D(s − 1, k_prosperity))
 - s < 1: b × (1 − D(1 − s, k_deprivation)), which is 0 at s = 0
 
 ### `deathRate(standardOfLiving: number, config?: EngineConfig): number`
 
-Deaths per person per tick, with d [`baseDeathRate`](../../architecture/engine/engine-config.md):
+Deaths per person per tick, with d [`Pop.baseDeathRate`](../../architecture/engine/engine-config.md#pop):
 
 - s ≤ 1: d × (1 + r_deprivation × D(1 − s, k_deprivation)), which is d × (1 + r_deprivation) at s = 0
 - s > 1: d / (1 + r_prosperity × D(s − 1, k_prosperity)), which approaches but never reaches 0

@@ -29,7 +29,8 @@ export function createInfrastructure(
   const { id, type, controller } = fields;
   const built = fields.built ?? true;
   const condition = fields.condition ?? (built ? 1 : 0);
-  const upkeepBudget = fields.upkeepBudget ?? config.infrastructureUpkeep[type];
+  const upkeepBudget =
+    fields.upkeepBudget ?? config.Infrastructure.upkeep[type];
   if (
     built
       ? !(condition > 0 && condition <= 1)
@@ -81,7 +82,7 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
   }
 
   get fullUpkeep(): number {
-    return this.config.infrastructureUpkeep[this._state.type];
+    return this.config.Infrastructure.upkeep[this._state.type];
   }
 
   get upkeepRequirement(): number {
@@ -93,12 +94,13 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
   }
 
   get staffRequirement(): number {
-    return this.config.infrastructureStaff[this._state.type];
+    return this.config.Infrastructure.staff[this._state.type];
   }
 
   get destroyed(): boolean {
     return (
-      this.built && this._state.condition < this.config.destructionThreshold
+      this.built &&
+      this._state.condition < this.config.Infrastructure.destructionThreshold
     );
   }
 
@@ -137,8 +139,8 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
       const delta = satisfied - this._state.condition;
       const efficiency =
         delta < 0
-          ? this.config.neglectEfficiency
-          : this.config.repairEfficiency;
+          ? this.config.Infrastructure.neglectEfficiency
+          : this.config.Infrastructure.repairEfficiency;
       const condition = Math.min(
         1,
         Math.max(0, this._state.condition + efficiency * delta),

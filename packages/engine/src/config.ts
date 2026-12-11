@@ -1,47 +1,42 @@
-import type { InfrastructureType } from "./infrastructure";
-import type { OperationCosts } from "./operation";
+import { type CellConfig, defaultCellConfig } from "./cell-config";
+import {
+  defaultInfrastructureConfig,
+  type InfrastructureConfig,
+} from "./infrastructure-config";
+import { defaultPopConfig, type PopConfig } from "./pop-config";
+import { defaultRegionConfig, type RegionConfig } from "./region-config";
 
+// Each module owns its namespace's settings and defaults, in its
+// `<module>-config.ts`; they live apart from the module so this file can
+// import them without an import cycle.
 export interface EngineConfig {
-  readonly maxPopSize: number;
-  readonly productionRate: number;
-  readonly expectationAdjustmentRate: number;
-  readonly baseBirthRate: number;
-  readonly baseDeathRate: number;
-  readonly prosperityResponse: number;
-  readonly prosperityCurvature: number;
-  readonly deprivationResponse: number;
-  readonly deprivationCurvature: number;
-  readonly infrastructureUpkeep: Readonly<Record<InfrastructureType, number>>;
-  readonly infrastructureStaff: Readonly<Record<InfrastructureType, number>>;
-  readonly infrastructureImpact: Readonly<Record<InfrastructureType, number>>;
-  readonly infrastructureBuild: Readonly<
-    Record<InfrastructureType, OperationCosts>
-  >;
-  readonly savingsRate: number;
-  readonly neglectEfficiency: number;
-  readonly repairEfficiency: number;
-  readonly destructionThreshold: number;
+  readonly Pop: PopConfig;
+  readonly Region: RegionConfig;
+  readonly Cell: CellConfig;
+  readonly Infrastructure: InfrastructureConfig;
 }
 
 export const defaultConfig: EngineConfig = {
-  maxPopSize: 5000,
-  productionRate: 1.05,
-  expectationAdjustmentRate: 0.1,
-  baseBirthRate: 0.01,
-  baseDeathRate: 0.01,
-  prosperityResponse: 1.4,
-  prosperityCurvature: 1,
-  deprivationResponse: 4,
-  deprivationCurvature: 4,
-  infrastructureUpkeep: { production: 100, extraction: 100 },
-  infrastructureStaff: { production: 100, extraction: 100 },
-  infrastructureImpact: { production: 0.25, extraction: 0.1 },
-  infrastructureBuild: {
-    production: { initialCost: 500, duration: 10, perTickCost: 50 },
-    extraction: { initialCost: 500, duration: 10, perTickCost: 50 },
-  },
-  savingsRate: 0,
-  neglectEfficiency: 0.1,
-  repairEfficiency: 0.05,
-  destructionThreshold: 0.05,
+  Pop: defaultPopConfig,
+  Region: defaultRegionConfig,
+  Cell: defaultCellConfig,
+  Infrastructure: defaultInfrastructureConfig,
 };
+
+export type ConfigOverrides = {
+  readonly [N in keyof EngineConfig]?: Partial<EngineConfig[N]>;
+};
+
+// Merges one level deep: a namespace's settings override the base's one by
+// one, and a setting that's a record replaces the base's whole.
+export function createConfig(
+  overrides: ConfigOverrides = {},
+  base: EngineConfig = defaultConfig,
+): EngineConfig {
+  return {
+    Pop: { ...base.Pop, ...overrides.Pop },
+    Region: { ...base.Region, ...overrides.Region },
+    Cell: { ...base.Cell, ...overrides.Cell },
+    Infrastructure: { ...base.Infrastructure, ...overrides.Infrastructure },
+  };
+}

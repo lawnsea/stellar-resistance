@@ -19,9 +19,9 @@ export function createPop(
 ): PopState {
   const { id, size, expectedStandardOfLiving } = fields;
   const actualStandardOfLiving = fields.actualStandardOfLiving ?? 1;
-  if (!Number.isInteger(size) || size < 1 || size > config.maxPopSize) {
+  if (!Number.isInteger(size) || size < 1 || size > config.Pop.maxSize) {
     throw new Error(
-      `Pop ${id} size must be an integer from 1 to ${config.maxPopSize}, got ${size}`,
+      `Pop ${id} size must be an integer from 1 to ${config.Pop.maxSize}, got ${size}`,
     );
   }
   if (
@@ -48,7 +48,7 @@ export function nextExpectedStandardOfLiving(
   actual: number,
   config: EngineConfig = defaultConfig,
 ): number {
-  return expected + (actual - expected) * config.expectationAdjustmentRate;
+  return expected + (actual - expected) * config.Pop.expectationAdjustmentRate;
 }
 
 // Rises with diminishing returns from 0 at x = 0 to 1 at x = 1. Higher
@@ -61,15 +61,15 @@ function diminishing(x: number, curvature: number): number {
 // it; prosperityResponse at 2.0.
 function prosperity(standardOfLiving: number, config: EngineConfig): number {
   return (
-    config.prosperityResponse *
-    diminishing(standardOfLiving - 1, config.prosperityCurvature)
+    config.Pop.prosperityResponse *
+    diminishing(standardOfLiving - 1, config.Pop.prosperityCurvature)
   );
 }
 
 // 0 at a standard of living of 1.0, rising with diminishing returns to 1 at
 // 0.0.
 function deprivation(standardOfLiving: number, config: EngineConfig): number {
-  return diminishing(1 - standardOfLiving, config.deprivationCurvature);
+  return diminishing(1 - standardOfLiving, config.Pop.deprivationCurvature);
 }
 
 export function birthRate(
@@ -77,9 +77,11 @@ export function birthRate(
   config: EngineConfig = defaultConfig,
 ): number {
   if (standardOfLiving >= 1) {
-    return config.baseBirthRate * (1 + prosperity(standardOfLiving, config));
+    return (
+      config.Pop.baseBirthRate * (1 + prosperity(standardOfLiving, config))
+    );
   }
-  return config.baseBirthRate * (1 - deprivation(standardOfLiving, config));
+  return config.Pop.baseBirthRate * (1 - deprivation(standardOfLiving, config));
 }
 
 export function deathRate(
@@ -87,11 +89,13 @@ export function deathRate(
   config: EngineConfig = defaultConfig,
 ): number {
   if (standardOfLiving > 1) {
-    return config.baseDeathRate / (1 + prosperity(standardOfLiving, config));
+    return (
+      config.Pop.baseDeathRate / (1 + prosperity(standardOfLiving, config))
+    );
   }
   return (
-    config.baseDeathRate *
-    (1 + config.deprivationResponse * deprivation(standardOfLiving, config))
+    config.Pop.baseDeathRate *
+    (1 + config.Pop.deprivationResponse * deprivation(standardOfLiving, config))
   );
 }
 

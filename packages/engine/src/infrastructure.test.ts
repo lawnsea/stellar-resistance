@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { createInfrastructure, defaultConfig, Infrastructure } from "./index";
+import { createConfig, createInfrastructure, Infrastructure } from "./index";
 
-const config = {
-  ...defaultConfig,
-  infrastructureUpkeep: { production: 100, extraction: 50 },
-  neglectEfficiency: 0.2,
-  repairEfficiency: 0.2,
-  destructionThreshold: 0.05,
-};
+const config = createConfig({
+  Infrastructure: {
+    upkeep: { production: 100, extraction: 50 },
+    neglectEfficiency: 0.2,
+    repairEfficiency: 0.2,
+    destructionThreshold: 0.05,
+  },
+});
 
 const plant = createInfrastructure(
   { id: "i1", type: "production", controller: "gov" },
