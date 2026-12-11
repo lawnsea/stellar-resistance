@@ -1,0 +1,48 @@
+name: Clean up images
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  # A change to this workflow dry-runs it, to show what it would delete.
+  pull_request:
+    paths:
+      - .github/workflows/cleanup-images.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    # Forks' pull requests get a token that can't read the package's versions.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    steps:
+      - id: open
+        name: List open pull requests' images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 \
+            --json number -q 'map("pr-\(.number)") | join(",")')
+          echo "Protecting: ${tags:-none}"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      # Pinned to a commit: this action can delete packages.
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: stellar-resistance-web
+          # Pull request images, and untagged leftovers such as an image a
+          # re-run replaced under the same tag. An image's own platform and
+          # attestation children go with it.
+          delete-tags: pr-*
+          delete-untagged: true
+          # Never main's images, nor the image an open pull request's preview
+          # runs (excluding a tag protects its whole image).
+          exclude-tags: main,main-*${{ steps.open.outputs.tags && format(',{0}', steps.open.outputs.tags) || '' }}
+          # A dry run ignores age, so it shows everything the rules select.
+          older-than: ${{ github.event_name == 'pull_request' && '1 minute' || '30 days' }}
+          dry-run: ${{ github.event_name == 'pull_request' }}
