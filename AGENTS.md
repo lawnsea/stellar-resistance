@@ -17,6 +17,7 @@ Docs:
 - `docs/architecture/engine/engine-config.md` — global simulation settings (`EngineConfig`)
 - `docs/architecture/README.md` — architecture summary and pillars
 - `docs/architecture/stack.md` — tech stack
+- `docs/architecture/deployment.md` — the published container image and its tags
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tooling setup.
 
