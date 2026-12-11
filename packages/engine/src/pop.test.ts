@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   birthRate,
+  createConfig,
   createPop,
   deathRate,
   defaultConfig,
@@ -27,7 +28,7 @@ describe("createPop", () => {
 
   test("accepts sizes from 1 to the maximum", () => {
     expect(createPop({ ...fields, size: 1 }).size).toBe(1);
-    expect(createPop({ ...fields, size: defaultConfig.maxPopSize }).size).toBe(
+    expect(createPop({ ...fields, size: defaultConfig.Pop.maxSize }).size).toBe(
       5000,
     );
   });
@@ -39,7 +40,7 @@ describe("createPop", () => {
   });
 
   test("uses the given config's maximum", () => {
-    const config = { ...defaultConfig, maxPopSize: 10 };
+    const config = createConfig({ Pop: { maxSize: 10 } });
     expect(createPop({ ...fields, size: 10 }, config).size).toBe(10);
     expect(() => createPop({ ...fields, size: 11 }, config)).toThrow(
       "from 1 to 10",
@@ -79,10 +80,9 @@ describe("createPop", () => {
   );
 });
 
-const expectationConfig = {
-  ...defaultConfig,
-  expectationAdjustmentRate: 0.5,
-};
+const expectationConfig = createConfig({
+  Pop: { expectationAdjustmentRate: 0.5 },
+});
 
 describe("nextExpectedStandardOfLiving", () => {
   test("moves toward actual, dampened by the adjustment rate", () => {
@@ -101,8 +101,8 @@ describe("nextExpectedStandardOfLiving", () => {
   });
 });
 
-const base = defaultConfig.baseBirthRate;
-const baseDeath = defaultConfig.baseDeathRate;
+const base = defaultConfig.Pop.baseBirthRate;
+const baseDeath = defaultConfig.Pop.baseDeathRate;
 
 describe("birthRate", () => {
   test("is the base rate at a standard of living of 1.0", () => {
@@ -129,13 +129,13 @@ describe("birthRate", () => {
 
   test("rises by prosperityResponse × base at 2.0", () => {
     expect(birthRate(2)).toBeCloseTo(
-      base * (1 + defaultConfig.prosperityResponse),
+      base * (1 + defaultConfig.Pop.prosperityResponse),
       6,
     );
   });
 
   test("higher prosperity curvature front-loads the rise", () => {
-    const steep = { ...defaultConfig, prosperityCurvature: 10 };
+    const steep = createConfig({ Pop: { prosperityCurvature: 10 } });
     expect(birthRate(1.2, steep)).toBeGreaterThan(birthRate(1.2));
     expect(birthRate(2, steep)).toBeCloseTo(birthRate(2), 6);
   });
@@ -155,7 +155,7 @@ describe("deathRate", () => {
 
   test("reaches base × (1 + deprivationResponse) at 0.0", () => {
     expect(deathRate(0)).toBeCloseTo(
-      baseDeath * (1 + defaultConfig.deprivationResponse),
+      baseDeath * (1 + defaultConfig.Pop.deprivationResponse),
       6,
     );
   });
@@ -168,12 +168,12 @@ describe("deathRate", () => {
   });
 
   test("deprivationResponse sets the death rate at 0.0", () => {
-    const harsh = { ...defaultConfig, deprivationResponse: 9 };
+    const harsh = createConfig({ Pop: { deprivationResponse: 9 } });
     expect(deathRate(0, harsh)).toBeCloseTo(baseDeath * 10, 6);
   });
 
   test("higher deprivation curvature front-loads the rise", () => {
-    const steep = { ...defaultConfig, deprivationCurvature: 20 };
+    const steep = createConfig({ Pop: { deprivationCurvature: 20 } });
     expect(deathRate(0.9, steep)).toBeGreaterThan(deathRate(0.9));
     expect(deathRate(0, steep)).toBeCloseTo(deathRate(0), 6);
   });

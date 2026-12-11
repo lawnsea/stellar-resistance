@@ -29,7 +29,7 @@ A region's plain data.
 
 ### `createRegion(fields: RegionFields, config?: EngineConfig): RegionState`
 
-Creates a region's data. `RegionFields` takes `id`, `type`, `productionCap`, and optionally `production`, `pops`, `cells`, `infrastructure`, and `nextInfrastructureNumber` (default 1): the given pops go into a new regional cell (id `<region>-cell`), and the given cells are kept. When `production` is omitted, it's computed as if the region had already ticked: min(`productionCap`, Σ (working pop size × [`productionRate`](../../architecture/engine/engine-config.md) × min(1, `actualStandardOfLiving`))) × the production infrastructure multiple. Each cell's `income` is then set from `production` by extraction, as at the end of a tick. Throws if `productionCap` isn't a positive, finite number, or if `production` is below 0.0. `config` defaults to [`defaultConfig`](../../architecture/engine/engine-config.md).
+Creates a region's data. `RegionFields` takes `id`, `type`, `productionCap`, and optionally `production`, `pops`, `cells`, `infrastructure`, and `nextInfrastructureNumber` (default 1): the given pops go into a new regional cell (id `<region>-cell`), and the given cells are kept. When `production` is omitted, it's computed as if the region had already ticked: min(`productionCap`, Σ (working pop size × [`Region.productionRate`](../../architecture/engine/engine-config.md#region) × min(1, `actualStandardOfLiving`))) × the production infrastructure multiple. Each cell's `income` is then set from `production` by extraction, as at the end of a tick. Throws if `productionCap` isn't a positive, finite number, or if `production` is below 0.0. `config` defaults to [`defaultConfig`](../../architecture/engine/engine-config.md).
 
 ### `class Region`
 

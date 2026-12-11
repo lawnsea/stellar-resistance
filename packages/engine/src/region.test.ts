@@ -3,6 +3,7 @@ import {
   Cell,
   computeRegionEconomy,
   createCell,
+  createConfig,
   createInfrastructure,
   createOperation,
   createPop,
@@ -18,11 +19,10 @@ import {
 } from "./index";
 import { exactSize, withExactSize } from "./pop";
 
-const config = {
-  ...defaultConfig,
-  productionRate: 1,
-  expectationAdjustmentRate: 0.5,
-};
+const config = createConfig({
+  Pop: { expectationAdjustmentRate: 0.5 },
+  Region: { productionRate: 1 },
+});
 
 function pop(id: string, size: number, actual = 1, expected = 1) {
   return createPop({
@@ -79,12 +79,12 @@ describe("createRegion", () => {
     const { pops, ...own } = fields;
     expect(createRegion(fields)).toEqual({
       ...own,
-      production: 100 * defaultConfig.productionRate,
+      production: 100 * defaultConfig.Region.productionRate,
       regionalCell: {
         id: "r1-cell",
         faction: "",
         region: "r1",
-        income: 100 * defaultConfig.productionRate,
+        income: 100 * defaultConfig.Region.productionRate,
         stockpile: 0,
         pops,
         operations: [],
@@ -105,7 +105,7 @@ describe("createRegion", () => {
     });
     const r = createRegion({ ...fields, cells: [resistance] });
     expect(r.cells).toEqual([resistance]);
-    expect(r.production).toBeCloseTo(400 * defaultConfig.productionRate);
+    expect(r.production).toBeCloseTo(400 * defaultConfig.Region.productionRate);
   });
 
   test("computes production from its pops when not given", () => {
@@ -114,10 +114,7 @@ describe("createRegion", () => {
       [pop("a", 1000, 0.5), pop("b", 3000, 1.5)],
       1e9,
       undefined,
-      {
-        ...config,
-        productionRate: 2,
-      },
+      createConfig({ Region: { productionRate: 2 } }, config),
     );
     expect(r.production).toBeCloseTo(1000 * 2 * 0.5 + 3000 * 2 * 1);
   });
@@ -201,7 +198,9 @@ describe("Region cells", () => {
   });
 
   test("a split pop's halves stay in its cell", () => {
-    const steady = { ...defaultConfig, baseBirthRate: 0, baseDeathRate: 0 };
+    const steady = createConfig({
+      Pop: { baseBirthRate: 0, baseDeathRate: 0 },
+    });
     const big = createCell({
       ...resistance,
       pops: [withExactSize(pop("big", 100), 5000.7)],
@@ -282,7 +281,7 @@ describe("Region.tick", () => {
     const [ticked] = regionPops(next);
     expect(ticked?.actualStandardOfLiving).toBeCloseTo(0.5);
     expect(next.production).toBeCloseTo(
-      (ticked ? exactSize(ticked) : 0) * config.productionRate * 0.5,
+      (ticked ? exactSize(ticked) : 0) * config.Region.productionRate * 0.5,
     );
   });
 
@@ -319,7 +318,7 @@ describe("Region.tick", () => {
   });
 
   test("pops fully provided for run a surplus at the default production rate", () => {
-    expect(defaultConfig.productionRate).toBeGreaterThan(1);
+    expect(defaultConfig.Region.productionRate).toBeGreaterThan(1);
     const r = region([pop("a", 1000, 1)], 1e9, undefined, defaultConfig);
     expect(computeRegionEconomy(r).surplus).toBeGreaterThan(0);
   });
@@ -328,7 +327,7 @@ describe("Region.tick", () => {
 describe("Region.tick splits and removes pops", () => {
   // No births or deaths, so each pop's size stays as set until it's split or
   // removed.
-  const steady = { ...defaultConfig, baseBirthRate: 0, baseDeathRate: 0 };
+  const steady = createConfig({ Pop: { baseBirthRate: 0, baseDeathRate: 0 } });
 
   function popsAfterTick(pops: PopState[]): readonly PopState[] {
     const ticked = new Region(
@@ -370,7 +369,7 @@ describe("Region.tick splits and removes pops", () => {
 });
 
 describe("Region.tick splitting and removal", () => {
-  const config = { ...defaultConfig, productionRate: 2 };
+  const config = createConfig({ Region: { productionRate: 2 } });
 
   function tickPops(size: number, actualStandardOfLiving: number) {
     const pop = createPop({
@@ -406,7 +405,7 @@ describe("Region.tick splitting and removal", () => {
 });
 
 describe("Region infrastructure", () => {
-  const steady = { ...defaultConfig, baseBirthRate: 0, baseDeathRate: 0 };
+  const steady = createConfig({ Pop: { baseBirthRate: 0, baseDeathRate: 0 } });
   const plant = createInfrastructure({
     id: "i1",
     type: "production",
@@ -488,16 +487,16 @@ describe("Region infrastructure", () => {
 });
 
 describe("Region distribution and upkeep", () => {
-  const economy = {
-    ...defaultConfig,
-    productionRate: 1,
-    baseBirthRate: 0,
-    baseDeathRate: 0,
-    infrastructureUpkeep: { production: 100, extraction: 100 },
-    neglectEfficiency: 0.2,
-    repairEfficiency: 0.1,
-    destructionThreshold: 0.05,
-  };
+  const economy = createConfig({
+    Pop: { baseBirthRate: 0, baseDeathRate: 0 },
+    Region: { productionRate: 1 },
+    Infrastructure: {
+      upkeep: { production: 100, extraction: 100 },
+      neglectEfficiency: 0.2,
+      repairEfficiency: 0.1,
+      destructionThreshold: 0.05,
+    },
+  });
 
   function infra(id: string, controller: string, fields = {}) {
     return createInfrastructure(
@@ -594,15 +593,15 @@ describe("Region distribution and upkeep", () => {
 });
 
 describe("Region staffing, impact, and extraction", () => {
-  const economy: EngineConfig = {
-    ...defaultConfig,
-    productionRate: 1,
-    baseBirthRate: 0,
-    baseDeathRate: 0,
-    infrastructureUpkeep: { production: 0, extraction: 0 },
-    infrastructureStaff: { production: 100, extraction: 100 },
-    infrastructureImpact: { production: 0.5, extraction: 0.2 },
-  };
+  const economy: EngineConfig = createConfig({
+    Pop: { baseBirthRate: 0, baseDeathRate: 0 },
+    Region: { productionRate: 1 },
+    Infrastructure: {
+      upkeep: { production: 0, extraction: 0 },
+      staff: { production: 100, extraction: 100 },
+      impact: { production: 0.5, extraction: 0.2 },
+    },
+  });
 
   function infra(
     id: string,
@@ -708,10 +707,10 @@ describe("Region staffing, impact, and extraction", () => {
       [infra("i1", "extraction", "res"), infra("i2", "extraction", "ally")],
       [cell("res-1", "res", 100), cell("ally-1", "ally", 100)],
       {},
-      {
-        ...economy,
-        infrastructureImpact: { production: 0.5, extraction: 0.8 },
-      },
+      createConfig(
+        { Infrastructure: { impact: { production: 0.5, extraction: 0.8 } } },
+        economy,
+      ),
     );
     const [regional, res, ally] = incomes(r);
     expect(regional).toBeCloseTo(0, 6);
@@ -749,10 +748,10 @@ describe("Region staffing, impact, and extraction", () => {
   });
 
   test("a faction's cells feed their own pops and pool their surplus for its upkeep", () => {
-    const config = {
-      ...economy,
-      infrastructureUpkeep: { production: 100, extraction: 100 },
-    };
+    const config = createConfig(
+      { Infrastructure: { upkeep: { production: 100, extraction: 100 } } },
+      economy,
+    );
     const data = output(
       [{ ...infra("i1", "production", "res", 0.5), upkeepBudget: 100 }],
       [cell("res-1", "res", 100), cell("res-2", "res", 100)],
@@ -781,20 +780,20 @@ describe("Region staffing, impact, and extraction", () => {
 });
 
 describe("Region construction", () => {
-  const building: EngineConfig = {
-    ...defaultConfig,
-    productionRate: 1,
-    baseBirthRate: 0,
-    baseDeathRate: 0,
-    infrastructureUpkeep: { production: 100, extraction: 100 },
-    infrastructureStaff: { production: 100, extraction: 100 },
-    infrastructureImpact: { production: 0.5, extraction: 0.2 },
-    infrastructureBuild: {
-      production: { initialCost: 100, duration: 2, perTickCost: 50 },
-      extraction: { initialCost: 100, duration: 2, perTickCost: 50 },
+  const building: EngineConfig = createConfig({
+    Pop: { baseBirthRate: 0, baseDeathRate: 0 },
+    Region: { productionRate: 1 },
+    Cell: { savingsRate: 0.5 },
+    Infrastructure: {
+      upkeep: { production: 100, extraction: 100 },
+      staff: { production: 100, extraction: 100 },
+      impact: { production: 0.5, extraction: 0.2 },
+      build: {
+        production: { initialCost: 100, duration: 2, perTickCost: 50 },
+        extraction: { initialCost: 100, duration: 2, perTickCost: 50 },
+      },
     },
-    savingsRate: 0.5,
-  };
+  });
 
   function regionWith({
     infrastructure = [] as InfrastructureState[],
@@ -856,7 +855,7 @@ describe("Region construction", () => {
         id: "res-1-op-1",
         type: "build",
         target: "r1-infra-1",
-        ...building.infrastructureBuild.extraction,
+        ...building.Infrastructure.build.extraction,
       }),
     );
     expect(cell.operations).toEqual([operation]);
@@ -964,7 +963,7 @@ describe("Region construction", () => {
     );
   }
 
-  const work = { ...building.infrastructureBuild.production, initialCost: 0 };
+  const work = { ...building.Infrastructure.build.production, initialCost: 0 };
 
   test("operations are paid from the stockpile after saving, in part when short", () => {
     const r = regionWith({ resStockpile: 125, resIncome: 300 });

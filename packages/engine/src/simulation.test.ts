@@ -96,7 +96,7 @@ describe("over many ticks", () => {
     const after = region(run(singleRegion(1e9, 4900, 1), 20));
     expect(after.pops).toHaveLength(2);
     for (const pop of after.pops) {
-      expect(pop.size).toBeLessThanOrEqual(defaultConfig.maxPopSize);
+      expect(pop.size).toBeLessThanOrEqual(defaultConfig.Pop.maxSize);
     }
     expect(population(after)).toBeGreaterThan(5000);
   });
@@ -118,7 +118,7 @@ describe("the test planets over 1,000 ticks", () => {
     for (const pop of pops) {
       expect(Number.isInteger(pop.size)).toBe(true);
       expect(pop.size).toBeGreaterThanOrEqual(1);
-      expect(pop.size).toBeLessThanOrEqual(defaultConfig.maxPopSize);
+      expect(pop.size).toBeLessThanOrEqual(defaultConfig.Pop.maxSize);
     }
   });
 

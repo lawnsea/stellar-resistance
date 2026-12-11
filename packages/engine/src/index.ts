@@ -1,5 +1,11 @@
 export { Cell, type CellFields, type CellState, createCell } from "./cell";
-export { defaultConfig, type EngineConfig } from "./config";
+export { type CellConfig, defaultCellConfig } from "./cell-config";
+export {
+  type ConfigOverrides,
+  createConfig,
+  defaultConfig,
+  type EngineConfig,
+} from "./config";
 export {
   createFaction,
   Faction,
@@ -14,6 +20,10 @@ export {
   type InfrastructureState,
   type InfrastructureType,
 } from "./infrastructure";
+export {
+  defaultInfrastructureConfig,
+  type InfrastructureConfig,
+} from "./infrastructure-config";
 export {
   createOperation,
   Operation,
@@ -36,6 +46,7 @@ export {
   type PopFields,
   type PopState,
 } from "./pop";
+export { defaultPopConfig, type PopConfig } from "./pop-config";
 export {
   computeRegionEconomy,
   createRegion,
@@ -46,5 +57,6 @@ export {
   type RegionType,
   regionPops,
 } from "./region";
+export { defaultRegionConfig, type RegionConfig } from "./region-config";
 export { createTestGame, testPlanets } from "./test-planets";
 export type { Stateful, Tickable } from "./traits";

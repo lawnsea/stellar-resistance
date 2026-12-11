@@ -124,7 +124,7 @@ function computeStaffing(
     demand.set(
       item.controller,
       (demand.get(item.controller) ?? 0) +
-        config.infrastructureStaff[item.type],
+        config.Infrastructure.staff[item.type],
     );
   }
   const staffed = (faction: string): number => {
@@ -140,7 +140,7 @@ function computeStaffing(
       : 0;
   };
   const effect = (item: InfrastructureState): number =>
-    config.infrastructureImpact[item.type] *
+    config.Infrastructure.impact[item.type] *
     staffed(item.controller) *
     item.condition;
   return { cells, sizes, factionSize, active, staffed, staffShare, effect };
@@ -158,7 +158,7 @@ function computeProduction(
       base +=
         exactSize(pop) *
         working *
-        config.productionRate *
+        config.Region.productionRate *
         Math.min(1, pop.actualStandardOfLiving);
     }
   }
@@ -323,7 +323,7 @@ export class Region implements Stateful<RegionState>, Tickable {
     const operation = cell.startOperation(
       "build",
       id,
-      this.config.infrastructureBuild[type],
+      this.config.Infrastructure.build[type],
     );
     const item = new Infrastructure(
       createInfrastructure(
@@ -396,7 +396,7 @@ export class Region implements Stateful<RegionState>, Tickable {
         const need = needs[i] ?? 0;
         const returned =
           pool > 0 ? (leftover * (remainders[i] ?? 0)) / pool : 0;
-        const saved = returned * this.config.savingsRate;
+        const saved = returned * this.config.Cell.savingsRate;
         cell.save(saved);
         const forPops = (reserves[i] ?? 0) + returned - saved;
         for (const pop of cell.pops) {
@@ -462,7 +462,7 @@ export class Region implements Stateful<RegionState>, Tickable {
       item.built
         ? !item.destroyed
         : building.has(item.id) ||
-          item.condition >= this.config.destructionThreshold,
+          item.condition >= this.config.Infrastructure.destructionThreshold,
     );
   }
 
