@@ -23,3 +23,9 @@ Before pushing, the job smoke-tests the image: the app loads at `/` and at a rou
 `main` and `pr-<number>` move to each new build, so they're only pushed when the build's commit is still the branch's or pull request's head; an older build that finishes last pushes only the tags with its SHA.
 
 Only `publish` can write packages; every other job gets a read-only token.
+
+## Cleanup
+
+`.github/workflows/cleanup-images.yml` runs daily, and can be started by hand. It deletes images older than 30 days that are tagged `pr-*` or untagged, such as an image a re-run replaced under the same tag, along with their platform and attestation children. It never deletes `main` or `main-*` images, or the image an open pull request's `pr-<number>` tag points to, so a long-lived pull request keeps its preview. It uses [`ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action), pinned to a commit since it can delete packages.
+
+A pull request that changes the workflow dry-runs it with no age limit, listing everything its rules select, in the run's summary.
