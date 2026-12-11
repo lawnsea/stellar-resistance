@@ -16,8 +16,10 @@ Before pushing, the job smoke-tests the image: the app loads at `/` and at a rou
 
 | Event | Tags |
 |---|---|
-| Push to `main` | `main-<YYYYMMDDHHmmss>-<sha>` (UTC build time, short commit SHA), which sorts by time for image automation, and `main` |
+| Push to `main` | `main-<YYYYMMDDHHmmss>-<sha>` (the commit's UTC time and short SHA), which sorts by commit for image automation however late or often a commit is published, and `main` |
 | Pull request from a branch in this repo | `pr-<number>` and `pr-<number>-<sha>` (the PR's head commit) |
-| Pull request from a fork | None: forks don't publish |
+| Pull request from a fork, or from Dependabot | None: forks don't publish, and Dependabot's token can't |
+
+`main` and `pr-<number>` move to each new build, so they're only pushed when the build's commit is still the branch's or pull request's head; an older build that finishes last pushes only the tags with its SHA.
 
 Only `publish` can write packages; every other job gets a read-only token.
