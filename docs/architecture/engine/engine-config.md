@@ -73,4 +73,4 @@ Every namespace's defaults: `defaultPopConfig`, `defaultRegionConfig`, `defaultC
 
 ### `createConfig(overrides?: ConfigOverrides, base?: EngineConfig): EngineConfig`
 
-Creates a config from `base` (default `defaultConfig`) with the given settings overridden. `ConfigOverrides` takes each namespace optionally, each with any of its settings: `createConfig({ Region: { productionRate: 1 } })` keeps every other setting. The merge is one level deep, so a setting that's a record per type, such as `Infrastructure.upkeep`, is replaced whole.
+Creates a config from `base` (default `defaultConfig`) with the given settings overridden. `ConfigOverrides` takes each namespace optionally, each with any of its settings: `createConfig({ Region: { productionRate: 1 } })` keeps every other setting. A setting given as `undefined` keeps the base's value. The merge is one level deep, so a setting that's a record per type, such as `Infrastructure.upkeep`, is replaced whole.

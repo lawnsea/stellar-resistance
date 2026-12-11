@@ -37,6 +37,15 @@ describe("createConfig", () => {
     expect(config.Region).toEqual(defaultRegionConfig);
   });
 
+  test("an undefined override keeps the default", () => {
+    const config = createConfig({
+      Pop: { maxSize: undefined, baseBirthRate: 0 },
+      Region: { productionRate: undefined },
+    });
+    expect(config.Pop).toEqual({ ...defaultPopConfig, baseBirthRate: 0 });
+    expect(config.Region).toEqual(defaultRegionConfig);
+  });
+
   test("replaces a record setting whole", () => {
     const upkeep = { production: 1, extraction: 2 };
     expect(

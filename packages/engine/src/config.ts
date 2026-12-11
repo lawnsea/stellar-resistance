@@ -27,6 +27,14 @@ export type ConfigOverrides = {
   readonly [N in keyof EngineConfig]?: Partial<EngineConfig[N]>;
 };
 
+// Drops settings set to undefined, so they keep the base's value as a
+// missing one would.
+function defined<T extends object>(overrides: Partial<T> = {}): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(overrides).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
+}
+
 // Merges one level deep: a namespace's settings override the base's one by
 // one, and a setting that's a record replaces the base's whole.
 export function createConfig(
@@ -34,9 +42,12 @@ export function createConfig(
   base: EngineConfig = defaultConfig,
 ): EngineConfig {
   return {
-    Pop: { ...base.Pop, ...overrides.Pop },
-    Region: { ...base.Region, ...overrides.Region },
-    Cell: { ...base.Cell, ...overrides.Cell },
-    Infrastructure: { ...base.Infrastructure, ...overrides.Infrastructure },
+    Pop: { ...base.Pop, ...defined(overrides.Pop) },
+    Region: { ...base.Region, ...defined(overrides.Region) },
+    Cell: { ...base.Cell, ...defined(overrides.Cell) },
+    Infrastructure: {
+      ...base.Infrastructure,
+      ...defined(overrides.Infrastructure),
+    },
   };
 }
