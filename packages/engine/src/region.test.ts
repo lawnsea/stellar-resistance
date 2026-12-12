@@ -1051,6 +1051,139 @@ describe("Region construction", () => {
     expect(r.regionalCell.operations).toEqual([]);
   });
 
+  test("a paused build still holds its infrastructure, which is paid upkeep", () => {
+    const r = regionWith({
+      infrastructure: [partial("res", 0.5)],
+      resIncome: 1000,
+    });
+    r.cells[0]?.startOperation("build", "r1-infra-1", work).pause();
+    r.tick();
+    // 50 of upkeep holds it at 0.5; half the 850 left is saved, and the
+    // paused operation isn't paid.
+    expect(r.infrastructure[0]?.condition).toBe(0.5);
+    expect(r.cells[0]?.stockpile).toBeCloseTo(425, 6);
+  });
+
+  test("a paused build keeps its infrastructure from being destroyed", () => {
+    const r = regionWith({ infrastructure: [partial("res", 0.055)] });
+    r.cells[0]?.startOperation("build", "r1-infra-1", work).pause();
+    r.tick();
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.0495, 6);
+  });
+
+  test("a paused build is cancelled when its faction loses its presence", () => {
+    const r = regionWith({ infrastructure: [partial("res", 0.5)] });
+    const cell = r.cells[0];
+    if (!cell) throw new Error("cell missing");
+    cell.startOperation("build", "r1-infra-1", work).pause();
+    cell.setState({ ...cell.getState(), pops: [] });
+    r.tick();
+    expect(cell.operations).toEqual([]);
+  });
+
+  test("a cell takes up building a partly built piece, paying the initial cost for the work left", () => {
+    const r = regionWith({
+      infrastructure: [partial("gov", 0.6)],
+      regionalStockpile: 100,
+    });
+    const operation = r.regionalCell.continueBuilding("r1-infra-1");
+    expect(operation.getState()).toEqual(
+      createOperation({
+        id: "r1-cell-op-1",
+        type: "build",
+        target: "r1-infra-1",
+        ...building.Infrastructure.build.production,
+        initialCost: 100 * 0.4,
+      }),
+    );
+    expect(r.regionalCell.stockpile).toBeCloseTo(60, 6);
+    expect(r.regionalCell.operations).toEqual([operation]);
+  });
+
+  test.each([
+    [
+      "a piece that doesn't exist",
+      () => regionWith({ regionalStockpile: 100 }).regionalCell,
+      "r1-infra-9",
+      "Region r1 has no infrastructure r1-infra-9",
+    ],
+    [
+      "a built piece",
+      () =>
+        regionWith({
+          infrastructure: [
+            createInfrastructure(
+              { id: "r1-infra-1", type: "production", controller: "gov" },
+              building,
+            ),
+          ],
+          regionalStockpile: 100,
+        }).regionalCell,
+      "r1-infra-1",
+      "Infrastructure r1-infra-1 is already built",
+    ],
+    [
+      "another faction's piece",
+      () =>
+        regionWith({ infrastructure: [partial("gov", 0.5)], resStockpile: 100 })
+          .cells[0],
+      "r1-infra-1",
+      "Cell res-1 can't build r1-infra-1: its faction doesn't control it",
+    ],
+    [
+      "extraction, for the planetary faction",
+      () =>
+        regionWith({
+          infrastructure: [
+            createInfrastructure(
+              {
+                id: "r1-infra-1",
+                type: "extraction",
+                controller: "gov",
+                built: false,
+                condition: 0.5,
+              },
+              building,
+            ),
+          ],
+          regionalStockpile: 100,
+        }).regionalCell,
+      "r1-infra-1",
+      "Cell r1-cell belongs to the planetary faction, which can't build extraction infrastructure",
+    ],
+    [
+      "a piece where its faction has no pops",
+      () =>
+        regionWith({
+          infrastructure: [partial("res", 0.5)],
+          resSize: 0,
+          resStockpile: 100,
+        }).cells[0],
+      "r1-infra-1",
+      "Cell res-1 can't build in region r1: its faction has no pops there",
+    ],
+  ])("a cell can't take up %s", (_, cellOf, id, message) => {
+    const cell = cellOf();
+    if (!cell) throw new Error("cell missing");
+    expect(() => cell.continueBuilding(id)).toThrow(message);
+    expect(cell.operations).toEqual([]);
+  });
+
+  test("a piece an operation is building, even paused, can't be taken up", () => {
+    const r = regionWith({
+      infrastructure: [partial("res", 0.5)],
+      resStockpile: 100,
+    });
+    const cell = r.cells[0];
+    if (!cell) throw new Error("cell missing");
+    cell.startOperation("build", "r1-infra-1", work).pause();
+    expect(() => cell.continueBuilding("r1-infra-1")).toThrow(
+      "Cell res-1 can't build r1-infra-1: an operation is already building it",
+    );
+    expect(cell.operations).toHaveLength(1);
+    expect(cell.stockpile).toBe(100);
+  });
+
   test("unbuilt infrastructure nothing is building is destroyed below the threshold", () => {
     // 0.055 − 0.1 × 0.055 = 0.0495.
     const abandoned = regionWith({ infrastructure: [partial("res", 0.055)] });

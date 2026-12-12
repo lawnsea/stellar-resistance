@@ -14,10 +14,16 @@ export interface OperationState extends OperationCosts {
   readonly id: string;
   readonly type: OperationType;
   readonly target: string;
+  readonly paused: boolean;
 }
 
-export function createOperation(fields: OperationState): OperationState {
+export interface OperationFields extends Omit<OperationState, "paused"> {
+  readonly paused?: boolean;
+}
+
+export function createOperation(fields: OperationFields): OperationState {
   const { id, type, target, initialCost, duration, perTickCost } = fields;
+  const paused = fields.paused ?? false;
   for (const [name, value] of [
     ["initial cost", initialCost],
     ["per-tick cost", perTickCost],
@@ -33,7 +39,7 @@ export function createOperation(fields: OperationState): OperationState {
       `Operation ${id} duration must be a positive number, got ${duration}`,
     );
   }
-  return { id, type, target, initialCost, duration, perTickCost };
+  return { id, type, target, initialCost, duration, perTickCost, paused };
 }
 
 export class Operation implements Stateful<OperationState>, Tickable {
@@ -79,8 +85,15 @@ export class Operation implements Stateful<OperationState>, Tickable {
 
   // The share of its per-tick cost it needs this tick: on its last tick, only
   // what finishing its target takes.
+  get paused(): boolean {
+    return this._state.paused;
+  }
+
   get tickCost(): number {
-    const { perTickCost, duration } = this._state;
+    const { perTickCost, duration, paused } = this._state;
+    if (paused) {
+      return 0;
+    }
     const condition = this.targetInfrastructure?.condition ?? 0;
     return perTickCost * Math.min(1, Math.max(0, (1 - condition) * duration));
   }
@@ -101,6 +114,16 @@ export class Operation implements Stateful<OperationState>, Tickable {
     this._state = state;
   }
 
+  // A paused operation costs nothing and does no work, but still holds its
+  // target: its progress is kept, and nothing else can build it.
+  pause(): void {
+    this._state = { ...this._state, paused: true };
+  }
+
+  resume(): void {
+    this._state = { ...this._state, paused: false };
+  }
+
   receive(payment: number): void {
     this.payment = payment;
   }
@@ -108,9 +131,10 @@ export class Operation implements Stateful<OperationState>, Tickable {
   // Each payment pays for one tick: further ticks without one do no work.
   tick(n = 1): void {
     for (let i = 0; i < n; i++) {
-      const { perTickCost, duration } = this._state;
-      const share =
-        perTickCost > 0
+      const { perTickCost, duration, paused } = this._state;
+      const share = paused
+        ? 0
+        : perTickCost > 0
           ? Math.min(1, Math.max(0, this.payment / perTickCost))
           : 1;
       this.payment = 0;
