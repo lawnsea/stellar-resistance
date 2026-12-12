@@ -179,6 +179,18 @@ describe("Cell operations", () => {
     expect(cell.stockpile).toBe(800);
   });
 
+  test("paused operations aren't paid, leaving the stockpile to the rest", () => {
+    const { cell, condition } = building(250);
+    cell.startOperation("build", "a", costs).pause();
+    cell.startOperation("build", "b", costs);
+    // 50 left: all of it pays b's full tick.
+    cell.runOperations();
+    expect(condition("a")).toBe(0);
+    expect(condition("b")).toBeCloseTo(0.5, 6);
+    expect(cell.stockpile).toBe(0);
+    expect(cell.operations).toHaveLength(2);
+  });
+
   test("an operation's last tick is charged only what finishing takes", () => {
     // 0.1 left at 1/2 a tick: 0.2 of 50.
     const { cell } = building(1000, 0.9);

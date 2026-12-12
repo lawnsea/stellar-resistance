@@ -27,7 +27,9 @@ describe("createOperation", () => {
       initialCost: 100,
       duration: 4,
       perTickCost: 50,
+      paused: false,
     });
+    expect(createOperation({ ...build, paused: true }).paused).toBe(true);
   });
 
   test.each([
@@ -128,6 +130,28 @@ describe("Operation", () => {
     // 0.1 left at 1/4 a tick: 0.4 of a tick's cost.
     expect(building(0.9).operation.tickCost).toBeCloseTo(20, 6);
     expect(new Operation(build).tickCost).toBe(50);
+  });
+
+  test("paused, it costs nothing and does no work; resumed, it carries on", () => {
+    const { operation, target } = building(0.5);
+    operation.pause();
+    expect(operation.paused).toBe(true);
+    expect(operation.tickCost).toBe(0);
+    operation.receive(50);
+    operation.tick();
+    expect(target.condition).toBe(0.5);
+    operation.resume();
+    expect(operation.tickCost).toBe(50);
+    operation.receive(50);
+    operation.tick();
+    expect(target.condition).toBeCloseTo(0.75, 6);
+  });
+
+  test("paused, an operation with no per-tick cost does no work", () => {
+    const { operation, target } = building(0, 0);
+    operation.pause();
+    operation.tick();
+    expect(target.condition).toBe(0);
   });
 
   test("it's done when its target is built", () => {

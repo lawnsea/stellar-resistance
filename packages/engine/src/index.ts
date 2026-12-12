@@ -28,6 +28,7 @@ export {
   createOperation,
   Operation,
   type OperationCosts,
+  type OperationFields,
   type OperationState,
   type OperationType,
 } from "./operation";
