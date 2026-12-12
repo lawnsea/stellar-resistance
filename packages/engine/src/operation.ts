@@ -98,6 +98,16 @@ export class Operation implements Stateful<OperationState>, Tickable {
     return perTickCost * Math.min(1, Math.max(0, (1 - condition) * duration));
   }
 
+  // Whether it can work on its target: a build on any piece it finds, and a
+  // repair only on a built one.
+  get workable(): boolean {
+    const target = this.targetInfrastructure;
+    if (!target) {
+      return false;
+    }
+    return this._state.type === "build" || target.built;
+  }
+
   get done(): boolean {
     const target = this.targetInfrastructure;
     if (!target) {

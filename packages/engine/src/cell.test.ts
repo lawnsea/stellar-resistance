@@ -199,6 +199,14 @@ describe("Cell operations", () => {
     expect(cell.stockpile).toBeCloseTo(1000 - 100 - 10, 6);
   });
 
+  test("a repair whose target isn't built is dropped without being charged", () => {
+    const { cell } = building(1000, 0.5);
+    cell.startOperation("repair", "a", costs);
+    expect(cell.runOperations()).toEqual([]);
+    expect(cell.operations).toEqual([]);
+    expect(cell.stockpile).toBe(900);
+  });
+
   test("an operation whose target can't be found is dropped without being charged", () => {
     const cell = funded(1000);
     cell.startOperation("build", "a", costs);

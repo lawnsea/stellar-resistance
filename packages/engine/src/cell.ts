@@ -141,10 +141,10 @@ export class Cell implements Stateful<CellState> {
   // A short stockpile is spent to exactly 0, which subtracting the share's
   // cost could miss by rounding.
   runOperations(): Operation[] {
-    // An operation whose target is gone can never finish, so it's dropped
-    // before it's charged.
+    // An operation that can never finish, such as one whose target is gone,
+    // is dropped before it's charged.
     this._operations = this._operations.filter(
-      (operation) => operation.targetInfrastructure !== undefined,
+      (operation) => operation.workable,
     );
     const total = this._operations.reduce(
       (sum, operation) => sum + operation.tickCost,
