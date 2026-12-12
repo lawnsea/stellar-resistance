@@ -184,6 +184,13 @@ export class Cell implements Stateful<CellState> {
     return this._region.continueBuilding(this, infrastructureId);
   }
 
+  repair(infrastructureId: string): Operation {
+    if (!this._region) {
+      throw new Error(`Cell ${this.id} isn't in a region`);
+    }
+    return this._region.repair(this, infrastructureId);
+  }
+
   joinFaction(faction: Faction): void {
     this._faction = faction;
   }

@@ -6,7 +6,7 @@ import {
   type InfrastructureState,
   type InfrastructureType,
 } from "./infrastructure";
-import type { Operation } from "./operation";
+import type { Operation, OperationType } from "./operation";
 import { exactSize, type Pop, type PopState } from "./pop";
 import type { Stateful, Tickable } from "./traits";
 
@@ -298,7 +298,7 @@ export class Region implements Stateful<RegionState>, Tickable {
   }
 
   build(cell: Cell, type: InfrastructureType): Operation {
-    this.checkCanBuild(cell, type);
+    this.checkCanWork(cell, type, "build");
     const taken = new Set(this._infrastructure.map((item) => item.id));
     let n = this._state.nextInfrastructureNumber;
     while (taken.has(`${this.id}-infra-${n}`)) {
@@ -326,6 +326,45 @@ export class Region implements Stateful<RegionState>, Tickable {
   // whose builder lost its presence. Setting up again costs the share of the
   // initial cost that the work left takes.
   continueBuilding(cell: Cell, infrastructureId: string): Operation {
+    const item = this.workTarget(cell, infrastructureId, "build");
+    if (item.built) {
+      throw new Error(`Infrastructure ${item.id} is already built`);
+    }
+    return this.startWork(cell, item, "build");
+  }
+
+  // Repairs a damaged piece its faction controls faster than extra upkeep
+  // does. Starting costs the share of the initial cost the damage takes.
+  repair(cell: Cell, infrastructureId: string): Operation {
+    const item = this.workTarget(cell, infrastructureId, "repair");
+    if (!item.built) {
+      throw new Error(`Infrastructure ${item.id} isn't built yet`);
+    }
+    if (item.condition >= 1) {
+      throw new Error(`Infrastructure ${item.id} is already intact`);
+    }
+    return this.startWork(cell, item, "repair");
+  }
+
+  private startWork(
+    cell: Cell,
+    item: Infrastructure,
+    type: OperationType,
+  ): Operation {
+    const costs = this.config.Infrastructure[type][item.type];
+    return cell.startOperation(type, item.id, {
+      ...costs,
+      initialCost: costs.initialCost * (1 - item.condition),
+    });
+  }
+
+  // An existing piece a cell can start an operation on: its faction controls
+  // it, and no operation, even a paused one, is already working on it.
+  private workTarget(
+    cell: Cell,
+    infrastructureId: string,
+    verb: OperationType,
+  ): Infrastructure {
     const item = this._infrastructure.find(
       (candidate) => candidate.id === infrastructureId,
     );
@@ -334,28 +373,25 @@ export class Region implements Stateful<RegionState>, Tickable {
         `Region ${this.id} has no infrastructure ${infrastructureId}`,
       );
     }
-    this.checkCanBuild(cell, item.type);
-    if (item.built) {
-      throw new Error(`Infrastructure ${item.id} is already built`);
-    }
+    this.checkCanWork(cell, item.type, verb);
     if (item.controllerId !== cell.factionId) {
       throw new Error(
-        `Cell ${cell.id} can't build ${item.id}: its faction doesn't control it`,
+        `Cell ${cell.id} can't ${verb} ${item.id}: its faction doesn't control it`,
       );
     }
     if (this.buildingTargets().has(item.id)) {
       throw new Error(
-        `Cell ${cell.id} can't build ${item.id}: an operation is already building it`,
+        `Cell ${cell.id} can't ${verb} ${item.id}: an operation is already working on it`,
       );
     }
-    const costs = this.config.Infrastructure.build[item.type];
-    return cell.startOperation("build", item.id, {
-      ...costs,
-      initialCost: costs.initialCost * (1 - item.condition),
-    });
+    return item;
   }
 
-  private checkCanBuild(cell: Cell, type: InfrastructureType): void {
+  private checkCanWork(
+    cell: Cell,
+    type: InfrastructureType,
+    verb: OperationType,
+  ): void {
     if (cell.region !== this) {
       throw new Error(`Cell ${cell.id} isn't in region ${this.id}`);
     }
@@ -364,12 +400,12 @@ export class Region implements Stateful<RegionState>, Tickable {
       cell.factionId === this._regionalCell.factionId
     ) {
       throw new Error(
-        `Cell ${cell.id} belongs to the planetary faction, which can't build extraction infrastructure`,
+        `Cell ${cell.id} belongs to the planetary faction, which can't ${verb} extraction infrastructure`,
       );
     }
     if (!this.presentFactions().has(cell.factionId)) {
       throw new Error(
-        `Cell ${cell.id} can't build in region ${this.id}: its faction has no pops there`,
+        `Cell ${cell.id} can't ${verb} in region ${this.id}: its faction has no pops there`,
       );
     }
   }

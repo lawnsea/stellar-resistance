@@ -2,7 +2,7 @@ import type { Cell } from "./cell";
 import type { Infrastructure } from "./infrastructure";
 import type { Stateful, Tickable } from "./traits";
 
-export type OperationType = "build";
+export type OperationType = "build" | "repair";
 
 export interface OperationCosts {
   readonly initialCost: number;
@@ -76,7 +76,7 @@ export class Operation implements Stateful<OperationState>, Tickable {
     return this._state.perTickCost;
   }
 
-  // What a build operation is building, found in its cell's region.
+  // The infrastructure it builds or repairs, found in its cell's region.
   get targetInfrastructure(): Infrastructure | undefined {
     return this._cell?.region?.infrastructure.find(
       (item) => item.id === this._state.target,
@@ -99,7 +99,13 @@ export class Operation implements Stateful<OperationState>, Tickable {
   }
 
   get done(): boolean {
-    return this.targetInfrastructure?.built ?? false;
+    const target = this.targetInfrastructure;
+    if (!target) {
+      return false;
+    }
+    return this._state.type === "build"
+      ? target.built
+      : target.built && target.condition >= 1;
   }
 
   get cell(): Cell | undefined {
@@ -138,7 +144,12 @@ export class Operation implements Stateful<OperationState>, Tickable {
           ? Math.min(1, Math.max(0, this.payment / perTickCost))
           : 1;
       this.payment = 0;
-      this.targetInfrastructure?.construct(share / duration);
+      const target = this.targetInfrastructure;
+      if (this._state.type === "build") {
+        target?.construct(share / duration);
+      } else {
+        target?.restore(share / duration);
+      }
     }
   }
 }

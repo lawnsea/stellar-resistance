@@ -1178,10 +1178,138 @@ describe("Region construction", () => {
     if (!cell) throw new Error("cell missing");
     cell.startOperation("build", "r1-infra-1", work).pause();
     expect(() => cell.continueBuilding("r1-infra-1")).toThrow(
-      "Cell res-1 can't build r1-infra-1: an operation is already building it",
+      "Cell res-1 can't build r1-infra-1: an operation is already working on it",
     );
     expect(cell.operations).toHaveLength(1);
     expect(cell.stockpile).toBe(100);
+  });
+
+  function damaged(controller: string, condition: number, type = "production") {
+    return createInfrastructure(
+      {
+        id: "r1-infra-1",
+        type: type as "production" | "extraction",
+        controller,
+        condition,
+      },
+      building,
+    );
+  }
+
+  test("a cell repairs a damaged piece, paying the initial cost for the damage", () => {
+    const r = regionWith({
+      infrastructure: [damaged("gov", 0.5)],
+      regionalStockpile: 200,
+    });
+    const operation = r.regionalCell.repair("r1-infra-1");
+    expect(operation.getState()).toEqual(
+      createOperation({
+        id: "r1-cell-op-1",
+        type: "repair",
+        target: "r1-infra-1",
+        ...building.Infrastructure.repair.production,
+        initialCost: 200 * 0.5,
+      }),
+    );
+    expect(r.regionalCell.stockpile).toBeCloseTo(100, 6);
+    // No surplus for upkeep: 0.5 − 0.1 × 0.5; then 50 restores a fifth.
+    r.tick();
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.45 + 0.2, 6);
+    expect(r.regionalCell.stockpile).toBeCloseTo(50, 6);
+  });
+
+  test("a repair finishes when its piece is intact, charged only what that takes", () => {
+    const r = regionWith({
+      infrastructure: [damaged("gov", 0.9)],
+      regionalStockpile: 200,
+    });
+    r.regionalCell.repair("r1-infra-1");
+    // 0.9 − 0.1 × 0.9 = 0.81; the 0.19 left takes 0.95 of a tick's 50.
+    r.tick();
+    expect(r.infrastructure[0]?.condition).toBe(1);
+    expect(r.regionalCell.operations).toEqual([]);
+    expect(r.regionalCell.stockpile).toBeCloseTo(200 - 20 - 47.5, 6);
+  });
+
+  test.each([
+    [
+      "an unbuilt piece",
+      () =>
+        regionWith({
+          infrastructure: [partial("gov", 0.5)],
+          regionalStockpile: 200,
+        }).regionalCell,
+      "Infrastructure r1-infra-1 isn't built yet",
+    ],
+    [
+      "an intact piece",
+      () =>
+        regionWith({
+          infrastructure: [damaged("gov", 1)],
+          regionalStockpile: 200,
+        }).regionalCell,
+      "Infrastructure r1-infra-1 is already intact",
+    ],
+    [
+      "another faction's piece",
+      () =>
+        regionWith({
+          infrastructure: [damaged("gov", 0.5)],
+          resStockpile: 200,
+        }).cells[0],
+      "Cell res-1 can't repair r1-infra-1: its faction doesn't control it",
+    ],
+    [
+      "extraction, for the planetary faction",
+      () =>
+        regionWith({
+          infrastructure: [damaged("gov", 0.5, "extraction")],
+          regionalStockpile: 200,
+        }).regionalCell,
+      "Cell r1-cell belongs to the planetary faction, which can't repair extraction infrastructure",
+    ],
+    [
+      "a piece where its faction has no pops",
+      () =>
+        regionWith({
+          infrastructure: [damaged("res", 0.5)],
+          resSize: 0,
+          resStockpile: 200,
+        }).cells[0],
+      "Cell res-1 can't repair in region r1: its faction has no pops there",
+    ],
+  ])("a cell can't repair %s", (_, cellOf, message) => {
+    const cell = cellOf();
+    if (!cell) throw new Error("cell missing");
+    expect(() => cell.repair("r1-infra-1")).toThrow(message);
+    expect(cell.operations).toEqual([]);
+  });
+
+  test("a piece an operation is repairing can't be repaired again", () => {
+    const r = regionWith({
+      infrastructure: [damaged("res", 0.5)],
+      resStockpile: 200,
+    });
+    const cell = r.cells[0];
+    if (!cell) throw new Error("cell missing");
+    cell.repair("r1-infra-1").pause();
+    expect(() => cell.repair("r1-infra-1")).toThrow(
+      "Cell res-1 can't repair r1-infra-1: an operation is already working on it",
+    );
+    expect(cell.operations).toHaveLength(1);
+  });
+
+  test("losing its presence cancels a repair", () => {
+    const r = regionWith({
+      infrastructure: [damaged("res", 0.5)],
+      resStockpile: 200,
+    });
+    const cell = r.cells[0];
+    if (!cell) throw new Error("cell missing");
+    cell.repair("r1-infra-1");
+    cell.setState({ ...cell.getState(), pops: [] });
+    r.tick();
+    expect(cell.operations).toEqual([]);
   });
 
   test("unbuilt infrastructure nothing is building is destroyed below the threshold", () => {
