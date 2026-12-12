@@ -1,5 +1,9 @@
 import { type CellConfig, defaultCellConfig } from "./cell-config";
 import {
+  defaultGenerationConfig,
+  type GenerationConfig,
+} from "./generation-config";
+import {
   defaultInfrastructureConfig,
   type InfrastructureConfig,
 } from "./infrastructure-config";
@@ -14,6 +18,7 @@ export interface EngineConfig {
   readonly Region: RegionConfig;
   readonly Cell: CellConfig;
   readonly Infrastructure: InfrastructureConfig;
+  readonly Generation: GenerationConfig;
 }
 
 export const defaultConfig: EngineConfig = {
@@ -21,6 +26,7 @@ export const defaultConfig: EngineConfig = {
   Region: defaultRegionConfig,
   Cell: defaultCellConfig,
   Infrastructure: defaultInfrastructureConfig,
+  Generation: defaultGenerationConfig,
 };
 
 export type ConfigOverrides = {
@@ -49,5 +55,6 @@ export function createConfig(
       ...base.Infrastructure,
       ...defined(overrides.Infrastructure),
     },
+    Generation: { ...base.Generation, ...defined(overrides.Generation) },
   };
 }

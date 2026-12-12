@@ -3,6 +3,7 @@ import {
   createConfig,
   defaultCellConfig,
   defaultConfig,
+  defaultGenerationConfig,
   defaultInfrastructureConfig,
   defaultPopConfig,
   defaultRegionConfig,
@@ -15,6 +16,7 @@ describe("defaultConfig", () => {
       Region: defaultRegionConfig,
       Cell: defaultCellConfig,
       Infrastructure: defaultInfrastructureConfig,
+      Generation: defaultGenerationConfig,
     });
   });
 });

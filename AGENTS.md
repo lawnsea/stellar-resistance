@@ -15,6 +15,7 @@ Docs:
 - `docs/architecture/engine/game.md` — the game, `Stateful`, and `Tickable`
 - `docs/architecture/engine/tick.md` — the tick sequence and region phases
 - `docs/architecture/engine/engine-config.md` — global simulation settings (`EngineConfig`)
+- `docs/architecture/engine/generation.md` — seeded planet generation
 - `docs/architecture/README.md` — architecture summary and pillars
 - `docs/architecture/stack.md` — tech stack
 - `docs/architecture/deployment.md` — the published container image and its tags

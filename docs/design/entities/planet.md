@@ -27,4 +27,4 @@ Implements [`Stateful<PlanetState>` and `Tickable`](../../architecture/engine/ga
 
 ### `testPlanets: readonly PlanetState[]`
 
-A small, hand-written set of planets for development and testing, until planets are generated programmatically.
+A small, hand-written set of planets for development and testing. To generate planets from a seed, see [`generatePlanets`](../../architecture/engine/generation.md).

@@ -1,0 +1,29 @@
+# Generation
+
+The engine generates planets from a seed, so the same seed and [config](engine-config.md) always give the same planets. That makes generated content reproducible: a test, a bug report, or a game can be recreated from its seed and settings.
+
+## Seeded randomness
+
+Generation draws its random numbers from a seeded generator, not `Math.random`, which can't be seeded. `createRandom(seed)` hashes a string seed (cyrb128) into the state of an sfc32 generator. Changing either algorithm changes what every seed generates, so a test pins the first values for one seed.
+
+## Planets
+
+`generatePlanets` builds each planet with [`createPlanet`](../../design/entities/planet.md) and [`createRegion`](../../design/entities/region.md), within the ranges in the [`Generation`](engine-config.md#generation) settings:
+
+- **Name:** built from syllables, sometimes with a suffix such as "Prime", and re-rolled until it's unique among the planets generated together. The id is the name in lowercase with hyphens for spaces, so "Caddos Prime" is `caddos-prime`.
+- **Regions:** `regionsPerPlanet` of them, with ids `<planet>-<n>`. Each is urban with chance `urbanShare`, otherwise rural, and its production cap is drawn from its type's range.
+- **Pops:** a region's population is `populationShare` of the people its cap employs, split into pops of at most [`Pop.maxSize`](engine-config.md#pop), with ids `<region>-<n>`. Each pop's expected standard of living is drawn from `expectedStandardOfLiving`, and its actual standard of living starts at 1.0.
+
+A generated planet holds only regions and their pops, in each region's regional cell. It has no other cells and no infrastructure.
+
+## API
+
+Exported from `@stellar-resistance/engine`.
+
+### `generatePlanets(options: GenerationOptions, config?: EngineConfig): PlanetState[]`
+
+Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, or if it can't find a unique name for a planet.
+
+### `createRandom(seed: string): Random`
+
+A seeded random-number generator. `Random` has `next()` (a number in [0, 1)), `float(min, max)` (in [min, max)), `int(min, max)` (an integer in [min, max]), `chance(p)` (true with probability p), and `pick(items)` (one of the items; throws if there are none).

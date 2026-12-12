@@ -1,0 +1,144 @@
+import { defaultConfig, type EngineConfig } from "./config";
+import { createPlanet, type PlanetState } from "./planet";
+import { createPop, type PopState } from "./pop";
+import { createRandom, type Random } from "./random";
+import { createRegion, type RegionState, type RegionType } from "./region";
+
+export interface GenerationOptions {
+  readonly seed: string;
+  readonly count: number;
+}
+
+const ONSETS = [
+  "Vey",
+  "Cad",
+  "Im",
+  "Tor",
+  "Sel",
+  "Mar",
+  "Ou",
+  "Ka",
+  "Ree",
+  "Vor",
+  "Thal",
+  "Ny",
+  "Os",
+  "Bel",
+  "Zan",
+  "Hesh",
+  "Ir",
+  "Lo",
+  "Dra",
+  "Quel",
+];
+const MIDDLES = ["ra", "do", "bre", "li", "na", "ve", "ta", "ri", "o", "an"];
+const CODAS = ["l", "s", "n", "th", "x", "r", "a", "is", "on", "us"];
+const SUFFIXES = ["Prime", "Major", "Minor"];
+const SUFFIX_CHANCE = 0.15;
+const NAME_ATTEMPTS = 1000;
+
+function planetName(random: Random): string {
+  const middle = random.chance(0.5) ? random.pick(MIDDLES) : "";
+  const name = random.pick(ONSETS) + middle + random.pick(CODAS);
+  return random.chance(SUFFIX_CHANCE)
+    ? `${name} ${random.pick(SUFFIXES)}`
+    : name;
+}
+
+function slug(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, "-");
+}
+
+// Splits a population into pops no larger than the maximum pop size.
+function generatePops(
+  regionId: string,
+  population: number,
+  random: Random,
+  config: EngineConfig,
+): PopState[] {
+  const { maxSize } = config.Pop;
+  const { expectedStandardOfLiving } = config.Generation;
+  const pops: PopState[] = [];
+  let remaining = population;
+  while (remaining > 0) {
+    const size =
+      remaining <= maxSize
+        ? remaining
+        : random.int(Math.ceil(maxSize / 2), maxSize);
+    pops.push(
+      createPop(
+        {
+          id: `${regionId}-${pops.length + 1}`,
+          size,
+          expectedStandardOfLiving: random.float(
+            expectedStandardOfLiving.min,
+            expectedStandardOfLiving.max,
+          ),
+        },
+        config,
+      ),
+    );
+    remaining -= size;
+  }
+  return pops;
+}
+
+function generateRegion(
+  id: string,
+  random: Random,
+  config: EngineConfig,
+): RegionState {
+  const { urbanShare, productionCap, populationShare } = config.Generation;
+  const type: RegionType = random.chance(urbanShare) ? "urban" : "rural";
+  const cap = random.int(productionCap[type].min, productionCap[type].max);
+  // How many people the region's cap employs.
+  const employable = cap / config.Region.productionRate;
+  const population = Math.max(
+    1,
+    Math.round(
+      employable * random.float(populationShare.min, populationShare.max),
+    ),
+  );
+  return createRegion(
+    {
+      id,
+      type,
+      productionCap: cap,
+      pops: generatePops(id, population, random, config),
+    },
+    config,
+  );
+}
+
+// Generates planets with regions and pops; the same seed and config always
+// give the same planets.
+export function generatePlanets(
+  options: GenerationOptions,
+  config: EngineConfig = defaultConfig,
+): PlanetState[] {
+  const { seed, count } = options;
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`Planet count must be a whole number, got ${count}`);
+  }
+  const random = createRandom(seed);
+  const { regionsPerPlanet } = config.Generation;
+  const ids = new Set<string>();
+  const planets: PlanetState[] = [];
+  for (let i = 0; i < count; i++) {
+    let name = planetName(random);
+    for (let attempt = 1; ids.has(slug(name)); attempt++) {
+      if (attempt >= NAME_ATTEMPTS) {
+        throw new Error(`Couldn't find a unique name for planet ${i + 1}`);
+      }
+      name = planetName(random);
+    }
+    const id = slug(name);
+    ids.add(id);
+    const regionCount = random.int(regionsPerPlanet.min, regionsPerPlanet.max);
+    const regions = Array.from({ length: regionCount }, (_, j) =>
+      generateRegion(`${id}-${j + 1}`, random, config),
+    );
+    planets.push(createPlanet({ id, name, regions }));
+  }
+  return planets;
+}
