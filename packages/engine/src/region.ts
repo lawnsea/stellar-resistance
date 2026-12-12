@@ -431,9 +431,13 @@ export class Region implements Stateful<RegionState>, Tickable {
       ]);
     }
     const building = this.buildingTargets();
-    // Upkeep holds an unbuilt piece only while something is building it.
+    const planetaryFaction = this._regionalCell.factionId;
+    // Upkeep holds an unbuilt piece only while something is building it. The
+    // planetary faction's extraction does nothing, so it isn't held at all.
     const upkept = (item: Infrastructure) =>
-      byFaction.has(item.controllerId) && (item.built || building.has(item.id));
+      byFaction.has(item.controllerId) &&
+      (item.built || building.has(item.id)) &&
+      !(item.type === "extraction" && item.controllerId === planetaryFaction);
     for (const item of this._infrastructure) {
       if (!upkept(item)) {
         item.receive(0);

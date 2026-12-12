@@ -577,6 +577,14 @@ describe("Region distribution and upkeep", () => {
     expect(r.regionalCell.pops[0]?.actualStandardOfLiving).toBeCloseTo(2);
   });
 
+  test("the planetary faction's extraction infrastructure isn't paid, so it decays", () => {
+    // 2000 units: 1000 reserved, and the extraction's 100 of upkeep goes to
+    // the pops instead.
+    const r = tickWith(2000, [infra("i1", "gov", { type: "extraction" })]);
+    expect(r.infrastructure[0]?.condition).toBeCloseTo(0.8);
+    expect(r.regionalCell.pops[0]?.actualStandardOfLiving).toBeCloseTo(2);
+  });
+
   test("other factions' infrastructure isn't paid", () => {
     const r = tickWith(2000, [infra("i1", "res")], [pop("b", 500)]);
     expect(r.infrastructure[0]?.condition).toBeCloseTo(0.8);

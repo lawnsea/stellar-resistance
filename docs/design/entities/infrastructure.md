@@ -9,7 +9,7 @@ Infrastructure needs upkeep, in units of production per tick. Each type has a fu
 Infrastructure also needs staff, a number of people set per type. Staff come from the pops in the controlling faction's cells in the region, drawn in proportion to size; if the faction has fewer people than all its infrastructure needs, every piece is staffed at the same share. Staff still consume but don't produce. Each piece's impact is scaled by the share staffed × its condition:
 
 - **Production** infrastructure adds its [impact](../../architecture/engine/engine-config.md) to a multiple of the region's production: after the production cap is applied, production is multiplied by 1 plus the sum of every production piece's scaled impact.
-- **Extraction** infrastructure takes its scaled impact as a fraction of the region's production for its faction's cells. A faction's pieces add together; if all factions' fractions add up to more than 1.0, the production is shared in proportion. The planetary faction doesn't build extraction infrastructure, so extraction it controls draws no staff and extracts nothing; the regional cell receives everything that isn't extracted.
+- **Extraction** infrastructure takes its scaled impact as a fraction of the region's production for its faction's cells. A faction's pieces add together; if all factions' fractions add up to more than 1.0, the production is shared in proportion. The planetary faction doesn't build extraction infrastructure, so extraction it controls draws no staff, extracts nothing, and isn't paid upkeep, so it decays until it's destroyed; the regional cell receives everything that isn't extracted.
 
 ## Construction
 
