@@ -196,6 +196,25 @@ describe("Unbuilt infrastructure", () => {
     expect(item.built).toBe(true);
   });
 
+  test("repair work raises a built piece's condition, up to 1.0", () => {
+    const item = new Infrastructure({ ...plant, condition: 0.4 }, config);
+    item.restore(0.2);
+    expect(item.condition).toBeCloseTo(0.6, 6);
+    // Two fifths sum to just under 0.4 in floating point.
+    item.restore(0.2);
+    item.restore(0.2);
+    expect(item.condition).toBe(1);
+    item.restore(0.2);
+    expect(item.condition).toBe(1);
+  });
+
+  test("repair work doesn't build an unbuilt piece", () => {
+    const item = unbuilt(0.5);
+    item.restore(0.25);
+    expect(item.condition).toBe(0.5);
+    expect(item.built).toBe(false);
+  });
+
   test("construction doesn't repair built infrastructure", () => {
     const item = new Infrastructure({ ...plant, condition: 0.5 }, config);
     item.construct(0.25);

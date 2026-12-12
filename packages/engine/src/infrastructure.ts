@@ -1,8 +1,9 @@
 import { defaultConfig, type EngineConfig } from "./config";
 import type { Stateful, Tickable } from "./traits";
 
-// Build work comes in 1/duration steps, whose sum can fall just short of 1.0.
-const BUILD_TOLERANCE = 1e-9;
+// Build and repair work come in 1/duration steps, whose sum can fall just
+// short of 1.0.
+const WORK_TOLERANCE = 1e-9;
 
 export type InfrastructureType = "production" | "extraction";
 
@@ -123,9 +124,21 @@ export class Infrastructure implements Stateful<InfrastructureState>, Tickable {
     }
     const condition = this._state.condition + amount;
     this._state =
-      condition >= 1 - BUILD_TOLERANCE
+      condition >= 1 - WORK_TOLERANCE
         ? { ...this._state, condition: 1, built: true }
         : { ...this._state, condition };
+  }
+
+  // Raises a built piece's condition by repair work, up to 1.0.
+  restore(amount: number): void {
+    if (!this.built) {
+      return;
+    }
+    const condition = this._state.condition + amount;
+    this._state = {
+      ...this._state,
+      condition: condition >= 1 - WORK_TOLERANCE ? 1 : condition,
+    };
   }
 
   tick(n = 1): void {

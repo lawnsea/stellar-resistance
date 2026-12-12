@@ -77,6 +77,55 @@ describe("Operation", () => {
     return { operation, target };
   }
 
+  // A repair operation on a built piece in its cell's region.
+  function repairing(condition: number): {
+    operation: Operation;
+    target: Infrastructure;
+  } {
+    const region = new Region(
+      createRegion({
+        id: "r1",
+        type: "urban",
+        productionCap: 1e9,
+        cells: [createCell({ id: "c1", faction: "res", region: "r1" })],
+        infrastructure: [
+          createInfrastructure({
+            id: "r1-infra-1",
+            type: "production",
+            controller: "res",
+            condition,
+          }),
+        ],
+      }),
+    );
+    const cell = region.cells[0];
+    const target = region.infrastructure[0];
+    if (!cell || !target) throw new Error("setup missing");
+    const operation = cell.startOperation("repair", "r1-infra-1", {
+      initialCost: 0,
+      duration: 4,
+      perTickCost: 50,
+    });
+    return { operation, target };
+  }
+
+  test("a paid tick of repair restores its target by 1 / duration", () => {
+    const { operation, target } = repairing(0.5);
+    operation.receive(25);
+    operation.tick();
+    expect(target.condition).toBeCloseTo(0.625, 6);
+    expect(operation.done).toBe(false);
+  });
+
+  test("a repair is done when its target is intact, and charged only what that takes", () => {
+    const { operation, target } = repairing(0.9);
+    expect(operation.tickCost).toBeCloseTo(20, 6);
+    operation.receive(operation.tickCost);
+    operation.tick();
+    expect(target.condition).toBe(1);
+    expect(operation.done).toBe(true);
+  });
+
   function tickWith(payment: number, condition = 0) {
     const built = building(condition);
     built.operation.receive(payment);

@@ -6,6 +6,7 @@ export interface InfrastructureConfig {
   readonly staff: Readonly<Record<InfrastructureType, number>>;
   readonly impact: Readonly<Record<InfrastructureType, number>>;
   readonly build: Readonly<Record<InfrastructureType, OperationCosts>>;
+  readonly repair: Readonly<Record<InfrastructureType, OperationCosts>>;
   readonly neglectEfficiency: number;
   readonly repairEfficiency: number;
   readonly destructionThreshold: number;
@@ -18,6 +19,10 @@ export const defaultInfrastructureConfig: InfrastructureConfig = {
   build: {
     production: { initialCost: 500, duration: 10, perTickCost: 50 },
     extraction: { initialCost: 500, duration: 10, perTickCost: 50 },
+  },
+  repair: {
+    production: { initialCost: 200, duration: 5, perTickCost: 50 },
+    extraction: { initialCost: 200, duration: 5, perTickCost: 50 },
   },
   neglectEfficiency: 0.1,
   repairEfficiency: 0.05,
