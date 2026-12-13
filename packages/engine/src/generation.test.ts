@@ -118,6 +118,53 @@ describe("generatePlanets", () => {
     }
   });
 
+  test.each([
+    [
+      { regionsPerPlanet: { min: 5, max: 3 } },
+      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [5, 3]",
+    ],
+    [
+      { regionsPerPlanet: { min: 0, max: 2 } },
+      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [0, 2]",
+    ],
+    [
+      { regionsPerPlanet: { min: 2.5, max: 4 } },
+      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [2.5, 4]",
+    ],
+    [{ urbanShare: 1.5 }, "Generation.urbanShare must be from 0 to 1, got 1.5"],
+    [
+      {
+        productionCap: {
+          urban: { min: 0, max: 100 },
+          rural: { min: 500, max: 2000 },
+        },
+      },
+      "Generation.productionCap.urban must be whole numbers from 1 with min ≤ max, got [0, 100]",
+    ],
+    [
+      {
+        productionCap: {
+          urban: { min: 5000, max: 15000 },
+          rural: { min: 2000, max: 500 },
+        },
+      },
+      "Generation.productionCap.rural must be whole numbers from 1 with min ≤ max, got [2000, 500]",
+    ],
+    [
+      { populationShare: { min: -0.1, max: 1 } },
+      "Generation.populationShare must be finite numbers from 0 with min ≤ max, got [-0.1, 1]",
+    ],
+    [
+      { expectedStandardOfLiving: { min: 1.3, max: 1 } },
+      "Generation.expectedStandardOfLiving must be finite numbers from 0 with min ≤ max, got [1.3, 1]",
+    ],
+  ])("rejects Generation settings %o", (Generation, message) => {
+    const config = createConfig({ Generation });
+    expect(() =>
+      generatePlanets({ seed: "stellar", count: 1 }, config),
+    ).toThrow(message);
+  });
+
   test.each([-1, 1.5, Number.NaN])("rejects a count of %s", (count) => {
     expect(() => generatePlanets({ seed: "stellar", count })).toThrow(
       `Planet count must be a whole number, got ${count}`,

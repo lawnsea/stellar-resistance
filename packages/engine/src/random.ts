@@ -56,8 +56,22 @@ export function createRandom(seed: string): Random {
   };
   return {
     next,
-    float: (min, max) => min + next() * (max - min),
-    int: (min, max) => min + Math.floor(next() * (max - min + 1)),
+    float: (min, max) => {
+      if (!(Number.isFinite(min) && Number.isFinite(max) && min <= max)) {
+        throw new Error(
+          `Random float range must be finite with min ≤ max, got [${min}, ${max}]`,
+        );
+      }
+      return min + next() * (max - min);
+    },
+    int: (min, max) => {
+      if (!(Number.isInteger(min) && Number.isInteger(max) && min <= max)) {
+        throw new Error(
+          `Random int range must be whole numbers with min ≤ max, got [${min}, ${max}]`,
+        );
+      }
+      return min + Math.floor(next() * (max - min + 1));
+    },
     chance: (p) => next() < p,
     pick: <T>(items: readonly T[]): T => {
       const item = items[Math.floor(next() * items.length)];

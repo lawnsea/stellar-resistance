@@ -1,4 +1,5 @@
 import { defaultConfig, type EngineConfig } from "./config";
+import type { GenerationConfig, Range } from "./generation-config";
 import { createPlanet, type PlanetState } from "./planet";
 import { createPop, type PopState } from "./pop";
 import { createRandom, type Random } from "./random";
@@ -110,6 +111,49 @@ function generateRegion(
   );
 }
 
+function checkWholeRange(name: string, range: Range): void {
+  if (
+    !(
+      Number.isInteger(range.min) &&
+      Number.isInteger(range.max) &&
+      range.min >= 1 &&
+      range.min <= range.max
+    )
+  ) {
+    throw new Error(
+      `Generation.${name} must be whole numbers from 1 with min ≤ max, got [${range.min}, ${range.max}]`,
+    );
+  }
+}
+
+function checkShareRange(name: string, range: Range): void {
+  if (
+    !(
+      Number.isFinite(range.min) &&
+      Number.isFinite(range.max) &&
+      range.min >= 0 &&
+      range.min <= range.max
+    )
+  ) {
+    throw new Error(
+      `Generation.${name} must be finite numbers from 0 with min ≤ max, got [${range.min}, ${range.max}]`,
+    );
+  }
+}
+
+function checkGenerationConfig(config: GenerationConfig): void {
+  checkWholeRange("regionsPerPlanet", config.regionsPerPlanet);
+  if (!(config.urbanShare >= 0 && config.urbanShare <= 1)) {
+    throw new Error(
+      `Generation.urbanShare must be from 0 to 1, got ${config.urbanShare}`,
+    );
+  }
+  checkWholeRange("productionCap.urban", config.productionCap.urban);
+  checkWholeRange("productionCap.rural", config.productionCap.rural);
+  checkShareRange("populationShare", config.populationShare);
+  checkShareRange("expectedStandardOfLiving", config.expectedStandardOfLiving);
+}
+
 // Generates planets with regions and pops; the same seed and config always
 // give the same planets.
 export function generatePlanets(
@@ -120,6 +164,7 @@ export function generatePlanets(
   if (!Number.isInteger(count) || count < 0) {
     throw new Error(`Planet count must be a whole number, got ${count}`);
   }
+  checkGenerationConfig(config.Generation);
   const random = createRandom(seed);
   const { regionsPerPlanet } = config.Generation;
   const ids = new Set<string>();

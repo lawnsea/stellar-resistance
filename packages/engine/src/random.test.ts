@@ -65,3 +65,34 @@ describe("createRandom", () => {
     expect(() => random.pick([])).toThrow("Can't pick from no items");
   });
 });
+
+describe("createRandom ranges", () => {
+  const random = createRandom("ranges");
+
+  test.each([
+    [5, 3],
+    [0.5, 2],
+    [1, 2.5],
+    [Number.NaN, 2],
+    [0, Number.POSITIVE_INFINITY],
+  ])("int rejects [%s, %s]", (min, max) => {
+    expect(() => random.int(min, max)).toThrow(
+      `Random int range must be whole numbers with min ≤ max, got [${min}, ${max}]`,
+    );
+  });
+
+  test.each([
+    [1.3, 1],
+    [Number.NaN, 1],
+    [0, Number.POSITIVE_INFINITY],
+  ])("float rejects [%s, %s]", (min, max) => {
+    expect(() => random.float(min, max)).toThrow(
+      `Random float range must be finite with min ≤ max, got [${min}, ${max}]`,
+    );
+  });
+
+  test("an empty-width range gives its bound", () => {
+    expect(random.int(4, 4)).toBe(4);
+    expect(random.float(2, 2)).toBe(2);
+  });
+});

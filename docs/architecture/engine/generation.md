@@ -22,8 +22,8 @@ Exported from `@stellar-resistance/engine`.
 
 ### `generatePlanets(options: GenerationOptions, config?: EngineConfig): PlanetState[]`
 
-Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, or if it can't find a unique name for a planet.
+Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, if a [`Generation`](engine-config.md#generation) setting is invalid, or if it can't find a unique name for a planet. Settings are checked before anything is generated: `regionsPerPlanet` and each production cap range must be whole numbers from 1, `urbanShare` must be from 0 to 1, `populationShare` and `expectedStandardOfLiving` must be finite and at least 0, and every range must have min ≤ max.
 
 ### `createRandom(seed: string): Random`
 
-A seeded random-number generator. `Random` has `next()` (a number in [0, 1)), `float(min, max)` (in [min, max)), `int(min, max)` (an integer in [min, max]), `chance(p)` (true with probability p), and `pick(items)` (one of the items; throws if there are none).
+A seeded random-number generator. `Random` has `next()` (a number in [0, 1)), `float(min, max)` (in [min, max); throws unless both are finite with min ≤ max), `int(min, max)` (an integer in [min, max]; throws unless both are whole numbers with min ≤ max), `chance(p)` (true with probability p), and `pick(items)` (one of the items; throws if there are none).
