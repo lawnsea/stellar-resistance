@@ -116,32 +116,49 @@ function generateRegion(
   );
 }
 
-function checkWholeRange(name: string, range: Range): void {
+// A region's population is its cap ÷ the production rate × its population
+// share, so these bound how large a generated region can be.
+const MAX_PRODUCTION_CAP = 1000000;
+const MAX_POPULATION_SHARE = 2;
+
+function checkWholeRange(
+  name: string,
+  range: Range,
+  max = Number.POSITIVE_INFINITY,
+): void {
   if (
     !(
       Number.isInteger(range.min) &&
       Number.isInteger(range.max) &&
       range.min >= 1 &&
-      range.min <= range.max
+      range.min <= range.max &&
+      range.max <= max
     )
   ) {
+    const to = Number.isFinite(max) ? ` to ${max}` : "";
     throw new Error(
-      `Generation.${name} must be whole numbers from 1 with min ≤ max, got [${range.min}, ${range.max}]`,
+      `Generation.${name} must be whole numbers from 1${to} with min ≤ max, got [${range.min}, ${range.max}]`,
     );
   }
 }
 
-function checkShareRange(name: string, range: Range): void {
+function checkShareRange(
+  name: string,
+  range: Range,
+  max = Number.POSITIVE_INFINITY,
+): void {
   if (
     !(
       Number.isFinite(range.min) &&
       Number.isFinite(range.max) &&
       range.min >= 0 &&
-      range.min <= range.max
+      range.min <= range.max &&
+      range.max <= max
     )
   ) {
+    const to = Number.isFinite(max) ? ` to ${max}` : "";
     throw new Error(
-      `Generation.${name} must be finite numbers from 0 with min ≤ max, got [${range.min}, ${range.max}]`,
+      `Generation.${name} must be finite numbers from 0${to} with min ≤ max, got [${range.min}, ${range.max}]`,
     );
   }
 }
@@ -153,9 +170,21 @@ function checkGenerationConfig(config: GenerationConfig): void {
       `Generation.urbanShare must be from 0 to 1, got ${config.urbanShare}`,
     );
   }
-  checkWholeRange("productionCap.urban", config.productionCap.urban);
-  checkWholeRange("productionCap.rural", config.productionCap.rural);
-  checkShareRange("populationShare", config.populationShare);
+  checkWholeRange(
+    "productionCap.urban",
+    config.productionCap.urban,
+    MAX_PRODUCTION_CAP,
+  );
+  checkWholeRange(
+    "productionCap.rural",
+    config.productionCap.rural,
+    MAX_PRODUCTION_CAP,
+  );
+  checkShareRange(
+    "populationShare",
+    config.populationShare,
+    MAX_POPULATION_SHARE,
+  );
   checkShareRange("expectedStandardOfLiving", config.expectedStandardOfLiving);
 }
 

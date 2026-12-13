@@ -139,7 +139,7 @@ describe("generatePlanets", () => {
           rural: { min: 500, max: 2000 },
         },
       },
-      "Generation.productionCap.urban must be whole numbers from 1 with min ≤ max, got [0, 100]",
+      "Generation.productionCap.urban must be whole numbers from 1 to 1000000 with min ≤ max, got [0, 100]",
     ],
     [
       {
@@ -148,15 +148,28 @@ describe("generatePlanets", () => {
           rural: { min: 2000, max: 500 },
         },
       },
-      "Generation.productionCap.rural must be whole numbers from 1 with min ≤ max, got [2000, 500]",
+      "Generation.productionCap.rural must be whole numbers from 1 to 1000000 with min ≤ max, got [2000, 500]",
     ],
     [
       { populationShare: { min: -0.1, max: 1 } },
-      "Generation.populationShare must be finite numbers from 0 with min ≤ max, got [-0.1, 1]",
+      "Generation.populationShare must be finite numbers from 0 to 2 with min ≤ max, got [-0.1, 1]",
     ],
     [
       { expectedStandardOfLiving: { min: 1.3, max: 1 } },
       "Generation.expectedStandardOfLiving must be finite numbers from 0 with min ≤ max, got [1.3, 1]",
+    ],
+    [
+      {
+        productionCap: {
+          urban: { min: 5000, max: 1000001 },
+          rural: { min: 500, max: 2000 },
+        },
+      },
+      "Generation.productionCap.urban must be whole numbers from 1 to 1000000 with min ≤ max, got [5000, 1000001]",
+    ],
+    [
+      { populationShare: { min: 1e6, max: 1e6 } },
+      "Generation.populationShare must be finite numbers from 0 to 2 with min ≤ max, got [1000000, 1000000]",
     ],
   ])("rejects Generation settings %o", (Generation, message) => {
     const config = createConfig({ Generation });
@@ -194,6 +207,21 @@ describe("generatePlanets", () => {
     ).toThrow(
       `Pop.maxSize must be a whole number from 1 to generate planets, got ${maxSize}`,
     );
+  });
+
+  test("accepts the limits of production caps and population share", () => {
+    const config = createConfig({
+      Generation: {
+        regionsPerPlanet: { min: 1, max: 1 },
+        productionCap: {
+          urban: { min: 1000000, max: 1000000 },
+          rural: { min: 1000000, max: 1000000 },
+        },
+        populationShare: { min: 2, max: 2 },
+      },
+    });
+    const [planet] = generatePlanets({ seed: "stellar", count: 1 }, config);
+    expect(planet?.regions).toHaveLength(1);
   });
 
   test.each([-1, 1.5, Number.NaN])("rejects a count of %s", (count) => {

@@ -60,8 +60,8 @@ Settings for [planet generation](generation.md), in `packages/engine/src/generat
 |---|---|---|---|
 | `regionsPerPlanet` | `Range` | `{ min: 5, max: 10 }` | How many regions each planet has |
 | `urbanShare` | `number` | `0.4` | The chance that a region is urban rather than rural |
-| `productionCap` | `Record<RegionType, Range>` | `{ urban: { min: 5000, max: 15000 }, rural: { min: 500, max: 2000 } }` | Each type of region's production cap |
-| `populationShare` | `Range` | `{ min: 0.6, max: 1.1 }` | A region's population as a share of the people its production cap employs (the cap ÷ [`Region.productionRate`](#region)) |
+| `productionCap` | `Record<RegionType, Range>` | `{ urban: { min: 5000, max: 15000 }, rural: { min: 500, max: 2000 } }` | Each type of region's production cap; at most 1,000,000 |
+| `populationShare` | `Range` | `{ min: 0.6, max: 1.1 }` | A region's population as a share of the people its production cap employs (the cap ÷ [`Region.productionRate`](#region)); at most 2 |
 | `expectedStandardOfLiving` | `Range` | `{ min: 1, max: 1.3 }` | Each pop's expected standard of living; its actual standard of living starts at 1.0 |
 
 ## Adding a namespace

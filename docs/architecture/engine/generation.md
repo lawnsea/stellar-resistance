@@ -10,7 +10,7 @@ Generation draws its random numbers from a seeded generator, not `Math.random`, 
 
 `generatePlanets` builds each planet with [`createPlanet`](../../design/entities/planet.md) and [`createRegion`](../../design/entities/region.md), within the ranges in the [`Generation`](engine-config.md#generation) settings:
 
-- **Name:** built from syllables, sometimes with a suffix such as "Prime", and re-rolled until it's unique among the planets generated together. The id is the name in lowercase with hyphens for spaces, so "Caddos Prime" is `caddos-prime`.
+- **Name:** built from syllables, sometimes with a suffix such as "Prime", and re-rolled until it's unique among the planets generated together. Ids are unique only within one call: planets from another call, or hand-written ones such as `testPlanets`, can share an id with a generated planet. The id is the name in lowercase with hyphens for spaces, so "Caddos Prime" is `caddos-prime`.
 - **Regions:** `regionsPerPlanet` of them, with ids `<planet>-<n>`. Each is urban with chance `urbanShare`, otherwise rural, and its production cap is drawn from its type's range.
 - **Pops:** a region's population is `populationShare` of the people its cap employs, split into pops of at most [`Pop.maxSize`](engine-config.md#pop), with ids `<region>-<n>`. Each pop's expected standard of living is drawn from `expectedStandardOfLiving`, and its actual standard of living starts at 1.0.
 
@@ -22,7 +22,7 @@ Exported from `@stellar-resistance/engine`.
 
 ### `generatePlanets(options: GenerationOptions, config?: EngineConfig): PlanetState[]`
 
-Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, if a [`Generation`](engine-config.md#generation) setting is invalid or [`Region.productionRate`](engine-config.md#region) isn't from 1 to 10 (below 1 a person can't produce what they eat, and since population is the cap ÷ the rate, a tiny rate makes regions impossibly large), if [`Pop.maxSize`](engine-config.md#pop) isn't a whole number from 1, or if it can't find a unique name for a planet. Settings are checked before anything is generated: `regionsPerPlanet` and each production cap range must be whole numbers from 1, `urbanShare` must be from 0 to 1, `populationShare` and `expectedStandardOfLiving` must be finite and at least 0, and every range must have min ≤ max.
+Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, if a [`Generation`](engine-config.md#generation) setting is invalid or [`Region.productionRate`](engine-config.md#region) isn't from 1 to 10 (below 1 a person can't produce what they eat, and since population is the cap ÷ the rate, a tiny rate makes regions impossibly large), if [`Pop.maxSize`](engine-config.md#pop) isn't a whole number from 1, or if it can't find a unique name for a planet. Settings are checked before anything is generated: `regionsPerPlanet` and each production cap range must be whole numbers from 1, with production caps at most 1,000,000; `urbanShare` must be from 0 to 1; `populationShare` must be from 0 to 2 and `expectedStandardOfLiving` finite and at least 0; and every range must have min ≤ max. Together with the production rate's range, the limits on caps and population share keep a generated region from being too large to create.
 
 ### `createRandom(seed: string): Random`
 
