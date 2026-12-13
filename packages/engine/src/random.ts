@@ -61,7 +61,10 @@ export function createRandom(seed: string): Random {
           `Random float range must be finite with min ≤ max, got [${min}, ${max}]`,
         );
       }
-      return min + next() * (max - min);
+      const u = next();
+      const width = max - min;
+      // Bounds far enough apart overflow their width, so blend them instead.
+      return Number.isFinite(width) ? min + u * width : min * (1 - u) + max * u;
     },
     int: (min, max) => {
       if (!(Number.isInteger(min) && Number.isInteger(max) && min <= max)) {
@@ -71,13 +74,17 @@ export function createRandom(seed: string): Random {
       }
       return min + Math.floor(next() * (max - min + 1));
     },
-    chance: (p) => next() < p,
+    chance: (p) => {
+      if (!(p >= 0 && p <= 1)) {
+        throw new Error(`Random chance must be from 0 to 1, got ${p}`);
+      }
+      return next() < p;
+    },
     pick: <T>(items: readonly T[]): T => {
-      const item = items[Math.floor(next() * items.length)];
-      if (item === undefined) {
+      if (items.length === 0) {
         throw new Error("Can't pick from no items");
       }
-      return item;
+      return items[Math.floor(next() * items.length)] as T;
     },
   };
 }

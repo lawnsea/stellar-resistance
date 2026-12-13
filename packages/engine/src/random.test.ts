@@ -117,6 +117,25 @@ describe("createRandom ranges", () => {
     );
   });
 
+  test("float stays finite for bounds whose width overflows", () => {
+    for (let i = 0; i < 100; i++) {
+      const value = random.float(-Number.MAX_VALUE, Number.MAX_VALUE);
+      expect(Number.isFinite(value)).toBe(true);
+    }
+  });
+
+  test.each([-0.1, 1.1, Number.NaN])("chance rejects %s", (p) => {
+    expect(() => random.chance(p)).toThrow(
+      `Random chance must be from 0 to 1, got ${p}`,
+    );
+  });
+
+  test("pick can return an undefined item from a list that has one", () => {
+    for (let i = 0; i < 20; i++) {
+      expect(random.pick([undefined])).toBeUndefined();
+    }
+  });
+
   test("an empty-width range gives its bound", () => {
     expect(random.int(4, 4)).toBe(4);
     expect(random.float(2, 2)).toBe(2);

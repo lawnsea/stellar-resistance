@@ -26,4 +26,4 @@ Generates `options.count` planets from `options.seed`, a string. Throws if `coun
 
 ### `createRandom(seed: string): Random`
 
-A seeded random-number generator. `Random` has `next()` (a number in [0, 1)), `float(min, max)` (in [min, max); throws unless both are finite with min ≤ max), `int(min, max)` (an integer in [min, max]; throws unless both are whole numbers with min ≤ max), `chance(p)` (true with probability p), and `pick(items)` (one of the items; throws if there are none).
+A seeded random-number generator. `Random` has `next()` (a number in [0, 1)), `float(min, max)` (in [min, max); throws unless both are finite with min ≤ max), `int(min, max)` (an integer in [min, max]; throws unless both are whole numbers with min ≤ max), `chance(p)` (true with probability p; throws unless p is from 0 to 1), and `pick(items)` (one of the items; throws if there are none).

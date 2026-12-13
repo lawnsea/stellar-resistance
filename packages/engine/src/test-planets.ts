@@ -26,7 +26,8 @@ function region(
   });
 }
 
-// Hand-written stand-ins until planets are generated programmatically.
+// Hand-written planets for development and testing; see generatePlanets for
+// seeded ones.
 export const testPlanets: readonly PlanetState[] = [
   createPlanet({
     id: "veyra",

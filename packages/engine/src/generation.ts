@@ -55,7 +55,6 @@ function slug(name: string): string {
   return name.toLowerCase().replace(/\s+/g, "-");
 }
 
-// Splits a population into pops no larger than the maximum pop size.
 function generatePops(
   regionId: string,
   population: number,
@@ -97,7 +96,6 @@ function generateRegion(
   const { urbanShare, productionCap, populationShare } = config.Generation;
   const type: RegionType = random.chance(urbanShare) ? "urban" : "rural";
   const cap = random.int(productionCap[type].min, productionCap[type].max);
-  // How many people the region's cap employs.
   const employable = cap / config.Region.productionRate;
   const population = Math.max(
     1,
