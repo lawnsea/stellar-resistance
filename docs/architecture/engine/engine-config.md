@@ -27,7 +27,7 @@ Settings for [regions](../../design/entities/region.md), in `packages/engine/src
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `productionRate` | `number` | `1.05` | Units of production per person per tick for a fully provided-for pop; see [regions](../../design/entities/region.md) (default: a little above 1.0, so fully provided-for pops produce a small surplus) |
+| `productionRate` | `number` | `1.05` | Units of production per person per tick for a fully provided-for pop; see [regions](../../design/entities/region.md) (default: a little above 1.0, so fully provided-for pops produce a small surplus). [Generating planets](generation.md) requires it to be from 1 to 10 |
 
 ### `Cell`
 
@@ -52,6 +52,18 @@ Settings for [infrastructure](../../design/entities/infrastructure.md), in `pack
 | `repairEfficiency` | `number` | `0.05` | The fraction of that gap it regains per tick, when the share is higher; smaller than `neglectEfficiency` |
 | `destructionThreshold` | `number` | `0.05` | Infrastructure whose condition falls below this is destroyed (default: unpaid infrastructure at full condition is destroyed after about 29 ticks) |
 
+### `Generation`
+
+Settings for [planet generation](generation.md), in `packages/engine/src/generation-config.ts`. A `Range` is `{ min, max }`, inclusive.
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `regionsPerPlanet` | `Range` | `{ min: 5, max: 10 }` | How many regions each planet has; at most 100 |
+| `urbanShare` | `number` | `0.4` | The chance that a region is urban rather than rural |
+| `productionCap` | `Record<RegionType, Range>` | `{ urban: { min: 5000, max: 15000 }, rural: { min: 500, max: 2000 } }` | Each type of region's production cap; at most 1,000,000 |
+| `populationShare` | `Range` | `{ min: 0.6, max: 1.1 }` | A region's population as a share of the people its production cap employs (the cap ÷ [`Region.productionRate`](#region)); at most 2 |
+| `expectedStandardOfLiving` | `Range` | `{ min: 1, max: 1.3 }` | Each pop's expected standard of living; its actual standard of living starts at 1.0 |
+
 ## Adding a namespace
 
 1. In `packages/engine/src/<module>-config.ts`, export the namespace's interface (`<Module>Config`) and its defaults (`default<Module>Config`). The file imports no values from the engine, so `config.ts` can import it without an import cycle.
@@ -66,11 +78,11 @@ Exported from `@stellar-resistance/engine`.
 
 ### `EngineConfig`
 
-`{ Pop: PopConfig, Region: RegionConfig, Cell: CellConfig, Infrastructure: InfrastructureConfig }`, the namespaces above.
+`{ Pop: PopConfig, Region: RegionConfig, Cell: CellConfig, Infrastructure: InfrastructureConfig, Generation: GenerationConfig }`, the namespaces above.
 
 ### `defaultConfig: EngineConfig`
 
-Every namespace's defaults: `defaultPopConfig`, `defaultRegionConfig`, `defaultCellConfig`, and `defaultInfrastructureConfig`, each also exported.
+Every namespace's defaults: `defaultPopConfig`, `defaultRegionConfig`, `defaultCellConfig`, `defaultInfrastructureConfig`, and `defaultGenerationConfig`, each also exported.
 
 ### `createConfig(overrides?: ConfigOverrides, base?: EngineConfig): EngineConfig`
 

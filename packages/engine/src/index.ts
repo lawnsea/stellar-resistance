@@ -13,6 +13,12 @@ export {
   type FactionState,
 } from "./faction";
 export { Game, type GameState } from "./game";
+export { type GenerationOptions, generatePlanets } from "./generation";
+export {
+  defaultGenerationConfig,
+  type GenerationConfig,
+  type Range,
+} from "./generation-config";
 export {
   createInfrastructure,
   Infrastructure,
@@ -48,6 +54,7 @@ export {
   type PopState,
 } from "./pop";
 export { defaultPopConfig, type PopConfig } from "./pop-config";
+export { createRandom, type Random } from "./random";
 export {
   computeRegionEconomy,
   createRegion,
