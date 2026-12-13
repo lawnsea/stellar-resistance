@@ -120,6 +120,9 @@ function generateRegion(
 // share, so these bound how large a generated region can be.
 const MAX_PRODUCTION_CAP = 1000000;
 const MAX_POPULATION_SHARE = 2;
+// Bounds the work generation does per planet, however small pops are.
+const MAX_REGIONS_PER_PLANET = 100;
+const MAX_POPS_PER_REGION = 1000;
 
 function checkWholeRange(
   name: string,
@@ -164,7 +167,11 @@ function checkShareRange(
 }
 
 function checkGenerationConfig(config: GenerationConfig): void {
-  checkWholeRange("regionsPerPlanet", config.regionsPerPlanet);
+  checkWholeRange(
+    "regionsPerPlanet",
+    config.regionsPerPlanet,
+    MAX_REGIONS_PER_PLANET,
+  );
   if (!(config.urbanShare >= 0 && config.urbanShare <= 1)) {
     throw new Error(
       `Generation.urbanShare must be from 0 to 1, got ${config.urbanShare}`,
@@ -214,6 +221,20 @@ export function generatePlanets(
   ) {
     throw new Error(
       `Region.productionRate must be from ${MIN_PRODUCTION_RATE} to ${MAX_PRODUCTION_RATE} to generate planets, got ${productionRate}`,
+    );
+  }
+  // Every pop but a region's last is at least half the maximum size, and a
+  // region's population is rounded, so round its largest up.
+  const { productionCap, populationShare } = config.Generation;
+  const largestPopulation = Math.ceil(
+    (Math.max(productionCap.urban.max, productionCap.rural.max) /
+      productionRate) *
+      populationShare.max,
+  );
+  const mostPops = Math.floor(largestPopulation / Math.ceil(maxSize / 2)) + 1;
+  if (mostPops > MAX_POPS_PER_REGION) {
+    throw new Error(
+      `A generated region could need up to ${mostPops} pops, more than ${MAX_POPS_PER_REGION}: raise Pop.maxSize, or lower Generation.productionCap or Generation.populationShare`,
     );
   }
   const random = createRandom(seed);

@@ -121,15 +121,15 @@ describe("generatePlanets", () => {
   test.each([
     [
       { regionsPerPlanet: { min: 5, max: 3 } },
-      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [5, 3]",
+      "Generation.regionsPerPlanet must be whole numbers from 1 to 100 with min ≤ max, got [5, 3]",
     ],
     [
       { regionsPerPlanet: { min: 0, max: 2 } },
-      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [0, 2]",
+      "Generation.regionsPerPlanet must be whole numbers from 1 to 100 with min ≤ max, got [0, 2]",
     ],
     [
       { regionsPerPlanet: { min: 2.5, max: 4 } },
-      "Generation.regionsPerPlanet must be whole numbers from 1 with min ≤ max, got [2.5, 4]",
+      "Generation.regionsPerPlanet must be whole numbers from 1 to 100 with min ≤ max, got [2.5, 4]",
     ],
     [{ urbanShare: 1.5 }, "Generation.urbanShare must be from 0 to 1, got 1.5"],
     [
@@ -170,6 +170,10 @@ describe("generatePlanets", () => {
     [
       { populationShare: { min: 1e6, max: 1e6 } },
       "Generation.populationShare must be finite numbers from 0 to 2 with min ≤ max, got [1000000, 1000000]",
+    ],
+    [
+      { regionsPerPlanet: { min: 5, max: 101 } },
+      "Generation.regionsPerPlanet must be whole numbers from 1 to 100 with min ≤ max, got [5, 101]",
     ],
   ])("rejects Generation settings %o", (Generation, message) => {
     const config = createConfig({ Generation });
@@ -222,6 +226,16 @@ describe("generatePlanets", () => {
     });
     const [planet] = generatePlanets({ seed: "stellar", count: 1 }, config);
     expect(planet?.regions).toHaveLength(1);
+  });
+
+  test("rejects settings that could need more than 1,000 pops in a region", () => {
+    // 15,000 ÷ 1.05 × 1.1 ≈ 15,714.3 people, rounded up, in pops of 1, plus one.
+    const config = createConfig({ Pop: { maxSize: 1 } });
+    expect(() =>
+      generatePlanets({ seed: "stellar", count: 1 }, config),
+    ).toThrow(
+      "A generated region could need up to 15716 pops, more than 1000: raise Pop.maxSize, or lower Generation.productionCap or Generation.populationShare",
+    );
   });
 
   test.each([-1, 1.5, Number.NaN])("rejects a count of %s", (count) => {
