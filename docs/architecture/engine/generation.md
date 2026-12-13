@@ -4,7 +4,7 @@ The engine generates planets from a seed, so the same seed and [config](engine-c
 
 ## Seeded randomness
 
-Generation draws its random numbers from a seeded generator, not `Math.random`, which can't be seeded. `createRandom(seed)` hashes a string seed (cyrb128) into the state of an sfc32 generator. Changing either algorithm changes what every seed generates, so a test pins the first values for one seed.
+Generation draws its random numbers from a seeded generator, not `Math.random`, which can't be seeded. `createRandom(seed)` hashes a string seed (cyrb128) into the state of an sfc32 generator. Both follow [bryc's reference implementations](https://github.com/bryc/code/blob/master/jshash/PRNGs.md#sfc32), and a test checks the output against the reference sfc32. Changing either algorithm changes what every seed generates, so a test also pins the first values for one seed.
 
 ## Planets
 

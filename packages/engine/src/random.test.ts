@@ -1,9 +1,27 @@
 import { describe, expect, test } from "vitest";
 import { createRandom } from "./index";
+import { cyrb128 } from "./random";
+
+// The reference sfc32, from https://github.com/bryc/code/blob/master/jshash/PRNGs.md#sfc32
+function referenceSfc32(a: number, b: number, c: number, d: number) {
+  return () => {
+    a |= 0;
+    b |= 0;
+    c |= 0;
+    d |= 0;
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  };
+}
 
 // The first values for the seed "veyra". If this changes, every seed
 // generates different content.
-const GOLDEN = [0.04217947297729552, 0.7038173882756382, 0.913560802815482];
+const GOLDEN = [0.042179472744464874, 0.7038173880428076, 0.9135608004871756];
 
 function sequence(seed: string, n = 5): number[] {
   const random = createRandom(seed);
@@ -17,6 +35,14 @@ describe("createRandom", () => {
 
   test("different seeds give different sequences", () => {
     expect(sequence("veyra")).not.toEqual(sequence("imbrel"));
+  });
+
+  test("matches the reference sfc32 seeded with cyrb128", () => {
+    for (const seed of ["veyra", "", "a much longer seed string"]) {
+      const reference = referenceSfc32(...cyrb128(seed));
+      const expected = Array.from({ length: 100 }, () => reference());
+      expect(sequence(seed, 100)).toEqual(expected);
+    }
   });
 
   test("its sequence for a seed doesn't change, so seeds stay reproducible", () => {

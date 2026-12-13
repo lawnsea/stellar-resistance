@@ -15,7 +15,7 @@ export interface Random {
   pick<T>(items: readonly T[]): T;
 }
 
-function cyrb128(seed: string): [number, number, number, number] {
+export function cyrb128(seed: string): [number, number, number, number] {
   let h1 = 1779033703;
   let h2 = 3144134277;
   let h3 = 1013904242;
@@ -41,16 +41,15 @@ function cyrb128(seed: string): [number, number, number, number] {
 export function createRandom(seed: string): Random {
   let [a, b, c, d] = cyrb128(seed);
   const next = (): number => {
-    a >>>= 0;
-    b >>>= 0;
-    c >>>= 0;
-    d >>>= 0;
-    let t = (a + b) | 0;
+    a |= 0;
+    b |= 0;
+    c |= 0;
+    d |= 0;
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
     a = b ^ (b >>> 9);
     b = (c + (c << 3)) | 0;
     c = (c << 21) | (c >>> 11);
-    d = (d + 1) | 0;
-    t = (t + d) | 0;
     c = (c + t) | 0;
     return (t >>> 0) / 4294967296;
   };
