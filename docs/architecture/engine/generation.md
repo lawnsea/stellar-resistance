@@ -22,7 +22,7 @@ Exported from `@stellar-resistance/engine`.
 
 ### `generatePlanets(options: GenerationOptions, config?: EngineConfig): PlanetState[]`
 
-Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, if a [`Generation`](engine-config.md#generation) setting is invalid or [`Region.productionRate`](engine-config.md#region) isn't from 1 to 10 (below 1 a person can't produce what they eat, and since population is the cap ÷ the rate, a tiny rate makes regions impossibly large), or if it can't find a unique name for a planet. Settings are checked before anything is generated: `regionsPerPlanet` and each production cap range must be whole numbers from 1, `urbanShare` must be from 0 to 1, `populationShare` and `expectedStandardOfLiving` must be finite and at least 0, and every range must have min ≤ max.
+Generates `options.count` planets from `options.seed`, a string. Throws if `count` isn't a whole number, if a [`Generation`](engine-config.md#generation) setting is invalid or [`Region.productionRate`](engine-config.md#region) isn't from 1 to 10 (below 1 a person can't produce what they eat, and since population is the cap ÷ the rate, a tiny rate makes regions impossibly large), if [`Pop.maxSize`](engine-config.md#pop) isn't a whole number from 1, or if it can't find a unique name for a planet. Settings are checked before anything is generated: `regionsPerPlanet` and each production cap range must be whole numbers from 1, `urbanShare` must be from 0 to 1, `populationShare` and `expectedStandardOfLiving` must be finite and at least 0, and every range must have min ≤ max.
 
 ### `createRandom(seed: string): Random`
 

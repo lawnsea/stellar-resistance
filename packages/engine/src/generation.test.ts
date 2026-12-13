@@ -187,6 +187,15 @@ describe("generatePlanets", () => {
     },
   );
 
+  test.each([0, 2.5, Number.NaN])("rejects a Pop.maxSize of %s", (maxSize) => {
+    const config = createConfig({ Pop: { maxSize } });
+    expect(() =>
+      generatePlanets({ seed: "stellar", count: 1 }, config),
+    ).toThrow(
+      `Pop.maxSize must be a whole number from 1 to generate planets, got ${maxSize}`,
+    );
+  });
+
   test.each([-1, 1.5, Number.NaN])("rejects a count of %s", (count) => {
     expect(() => generatePlanets({ seed: "stellar", count })).toThrow(
       `Planet count must be a whole number, got ${count}`,

@@ -170,6 +170,12 @@ export function generatePlanets(
     throw new Error(`Planet count must be a whole number, got ${count}`);
   }
   checkGenerationConfig(config.Generation);
+  const { maxSize } = config.Pop;
+  if (!(Number.isInteger(maxSize) && maxSize >= 1)) {
+    throw new Error(
+      `Pop.maxSize must be a whole number from 1 to generate planets, got ${maxSize}`,
+    );
+  }
   const { productionRate } = config.Region;
   if (
     !(
