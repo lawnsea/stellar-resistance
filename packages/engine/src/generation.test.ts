@@ -165,6 +165,18 @@ describe("generatePlanets", () => {
     ).toThrow(message);
   });
 
+  test.each([0, -1, Number.POSITIVE_INFINITY])(
+    "rejects a Region.productionRate of %s",
+    (productionRate) => {
+      const config = createConfig({ Region: { productionRate } });
+      expect(() =>
+        generatePlanets({ seed: "stellar", count: 1 }, config),
+      ).toThrow(
+        `Region.productionRate must be a positive finite number to generate planets, got ${productionRate}`,
+      );
+    },
+  );
+
   test.each([-1, 1.5, Number.NaN])("rejects a count of %s", (count) => {
     expect(() => generatePlanets({ seed: "stellar", count })).toThrow(
       `Planet count must be a whole number, got ${count}`,

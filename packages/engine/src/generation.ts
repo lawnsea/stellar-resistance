@@ -165,6 +165,14 @@ export function generatePlanets(
     throw new Error(`Planet count must be a whole number, got ${count}`);
   }
   checkGenerationConfig(config.Generation);
+  // Population is the cap divided by the rate, so a rate of 0 would never
+  // finish splitting into pops.
+  const { productionRate } = config.Region;
+  if (!(Number.isFinite(productionRate) && productionRate > 0)) {
+    throw new Error(
+      `Region.productionRate must be a positive finite number to generate planets, got ${productionRate}`,
+    );
+  }
   const random = createRandom(seed);
   const { regionsPerPlanet } = config.Generation;
   const ids = new Set<string>();
