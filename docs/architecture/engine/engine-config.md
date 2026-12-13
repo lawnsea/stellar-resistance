@@ -27,7 +27,7 @@ Settings for [regions](../../design/entities/region.md), in `packages/engine/src
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `productionRate` | `number` | `1.05` | Units of production per person per tick for a fully provided-for pop; see [regions](../../design/entities/region.md) (default: a little above 1.0, so fully provided-for pops produce a small surplus) |
+| `productionRate` | `number` | `1.05` | Units of production per person per tick for a fully provided-for pop; see [regions](../../design/entities/region.md) (default: a little above 1.0, so fully provided-for pops produce a small surplus). [Generating planets](generation.md) requires it to be from 1 to 10 |
 
 ### `Cell`
 

@@ -37,6 +37,11 @@ const CODAS = ["l", "s", "n", "th", "x", "r", "a", "is", "on", "us"];
 const SUFFIXES = ["Prime", "Major", "Minor"];
 const SUFFIX_CHANCE = 0.15;
 const NAME_ATTEMPTS = 1000;
+// Below 1, a person can't produce what they eat; and population is the cap
+// divided by the rate, so a tiny rate would make regions impossibly large.
+// Above 10, regions are left with only a handful of people.
+const MIN_PRODUCTION_RATE = 1;
+const MAX_PRODUCTION_RATE = 10;
 
 function planetName(random: Random): string {
   const middle = random.chance(0.5) ? random.pick(MIDDLES) : "";
@@ -165,12 +170,15 @@ export function generatePlanets(
     throw new Error(`Planet count must be a whole number, got ${count}`);
   }
   checkGenerationConfig(config.Generation);
-  // Population is the cap divided by the rate, so a rate of 0 would never
-  // finish splitting into pops.
   const { productionRate } = config.Region;
-  if (!(Number.isFinite(productionRate) && productionRate > 0)) {
+  if (
+    !(
+      productionRate >= MIN_PRODUCTION_RATE &&
+      productionRate <= MAX_PRODUCTION_RATE
+    )
+  ) {
     throw new Error(
-      `Region.productionRate must be a positive finite number to generate planets, got ${productionRate}`,
+      `Region.productionRate must be from ${MIN_PRODUCTION_RATE} to ${MAX_PRODUCTION_RATE} to generate planets, got ${productionRate}`,
     );
   }
   const random = createRandom(seed);
