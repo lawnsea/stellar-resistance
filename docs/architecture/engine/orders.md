@@ -4,7 +4,7 @@ An order tells a [cell](../../design/entities/cell.md) to act. Orders are the on
 
 An order is given by a faction to one of its own cells. It waits in the [game](game.md)'s state, so it can be given while the game is paused, and is carried out at the start of the next [tick](tick.md), in the order given. The same starting state and orders always play out the same way.
 
-The game reports on each order it carries out, and keeps the last tick's reports. Advancing several ticks at once with `tick(n)` leaves only the last one's, so a caller that needs every report has to tick once at a time and read them after each. An order that the rules don't allow fails without changing anything, and its report says why. Nothing checks an order when it's given: the check would use the true state of the world, which the faction giving the order may not know.
+The game reports on each order it carries out, and keeps the reports until the next call to `tick`. A call that advances several ticks keeps the reports from all of them. An order that the rules don't allow fails without changing anything, and its report says why. Nothing checks an order when it's given: the check would use the true state of the world, which the faction giving the order may not know.
 
 ## API
 

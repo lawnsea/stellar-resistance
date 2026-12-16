@@ -32,7 +32,7 @@ The game's plain data.
 | `factions` | `readonly FactionState[]` | The [factions](../../design/entities/faction.md) other than the planets' planetary factions, which their planets own |
 | `planets` | `readonly PlanetState[]` | The [planets](../../design/entities/planet.md) |
 | `orders` | `readonly OrderState[]` | The [orders](orders.md) waiting for the next tick |
-| `orderReports` | `readonly OrderReport[]` | What became of the orders carried out in the last tick |
+| `orderReports` | `readonly OrderReport[]` | What became of the orders carried out by the last call to `tick` |
 | `nextOrderNumber` | `number` | The number in the next order's id (`order-<n>`) |
 
 ### `createGame(fields: GameFields): GameState`

@@ -260,6 +260,17 @@ describe("orders", () => {
     expect(game.orderReports).toEqual([]);
   });
 
+  test("reports last through a call that advances several ticks", () => {
+    const game = newGame(0);
+    game.giveOrder(order(build));
+    game.tick(3);
+    expect(game.orderReports).toMatchObject([{ reason: "unaffordable" }]);
+    game.tick(0);
+    expect(game.orderReports).toHaveLength(1);
+    game.tick(2);
+    expect(game.orderReports).toEqual([]);
+  });
+
   test("after an unexpected error, orders already carried out aren't repeated", () => {
     vi.spyOn(Cell.prototype, "repair").mockImplementationOnce(() => {
       throw new TypeError("bug");

@@ -59,7 +59,7 @@ export class Game implements Stateful<GameState>, Tickable {
     return this._orders;
   }
 
-  // What became of the orders carried out in the last tick.
+  // What became of the orders carried out by the last call to tick.
   get orderReports(): readonly OrderReport[] {
     return this._orderReports;
   }
@@ -140,6 +140,10 @@ export class Game implements Stateful<GameState>, Tickable {
   }
 
   tick(n = 1): void {
+    // Cleared once per call, so advancing several ticks loses no reports.
+    if (n > 0) {
+      this._orderReports = [];
+    }
     for (let i = 0; i < n; i++) {
       this.carryOutOrders();
       for (const planet of this._planets) {
@@ -157,7 +161,6 @@ export class Game implements Stateful<GameState>, Tickable {
     );
     // Each order leaves the waiting list before it's carried out, so an
     // unexpected error can't make the next tick repeat any.
-    this._orderReports = [];
     for (const order of this._orders) {
       this._orders = this._orders.slice(1);
       const report = carryOutOrder(order, cells.get(order.to));
