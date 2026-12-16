@@ -334,6 +334,28 @@ describe("orders", () => {
     expect(copy.getState()).toEqual(game.getState());
   });
 
+  test("loading a state without orders clears them", () => {
+    const game = newGame();
+    game.giveOrder(order(build));
+    const { factions, planets } = newGame().getState();
+    game.setState({ factions, planets });
+    expect(game.orders).toEqual([]);
+    expect(game.giveOrder(order(build)).id).toBe("order-1");
+  });
+
+  test("a state that's refused leaves the game as it was", () => {
+    const game = newGame();
+    game.giveOrder(order(build));
+    const before = game.getState();
+    expect(() =>
+      game.setState({
+        ...newGame(5).getState(),
+        factions: [createFaction({ id: "other", name: "Other" })],
+      }),
+    ).toThrow("names faction res");
+    expect(game.getState()).toEqual(before);
+  });
+
   test("giving an order doesn't change an earlier state", () => {
     const game = newGame();
     const before = game.getState();

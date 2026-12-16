@@ -52,7 +52,7 @@ export class Game implements Stateful<GameState>, Tickable {
 
   constructor(fields: GameFields, config: EngineConfig = defaultConfig) {
     this.config = config;
-    this.setState(createGame(fields));
+    this.setState(fields);
   }
 
   get factions(): readonly Faction[] {
@@ -95,19 +95,17 @@ export class Game implements Stateful<GameState>, Tickable {
     };
   }
 
-  setState(state: GameState): void {
-    this._orders = state.orders;
-    this._orderReports = state.orderReports;
-    this.nextOrderNumber = state.nextOrderNumber;
-    this._factions = state.factions.map((faction) => new Faction(faction));
-    this._planets = state.planets.map(
+  // Checks everything before replacing anything, so a state that's refused
+  // leaves the game as it was.
+  setState(fields: GameFields): void {
+    const state = createGame(fields);
+    const factions = state.factions.map((faction) => new Faction(faction));
+    const planets = state.planets.map(
       (planet) => new Planet(planet, this.config),
     );
-    const byId = new Map(
-      this._factions.map((faction) => [faction.id, faction]),
-    );
+    const byId = new Map(factions.map((faction) => [faction.id, faction]));
     const cellIds = new Set<string>();
-    for (const planet of this._planets) {
+    for (const planet of planets) {
       for (const region of planet.regions) {
         for (const { id } of [region.regionalCell, ...region.cells]) {
           if (cellIds.has(id)) {
@@ -137,6 +135,11 @@ export class Game implements Stateful<GameState>, Tickable {
         }
       }
     }
+    this._factions = factions;
+    this._planets = planets;
+    this._orders = state.orders;
+    this._orderReports = state.orderReports;
+    this.nextOrderNumber = state.nextOrderNumber;
   }
 
   tick(n = 1): void {
