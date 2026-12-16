@@ -65,13 +65,22 @@ export class Game implements Stateful<GameState>, Tickable {
   }
 
   giveOrder(fields: OrderFields): OrderState {
+    const taken = new Set(
+      [...this._orders, ...this._orderReports.map(({ order }) => order)].map(
+        (order) => order.id,
+      ),
+    );
+    let n = this.nextOrderNumber;
+    while (taken.has(`order-${n}`)) {
+      n++;
+    }
     const order = {
-      id: `order-${this.nextOrderNumber}`,
+      id: `order-${n}`,
       from: fields.from,
       to: fields.to,
       action: { ...fields.action },
     };
-    this.nextOrderNumber++;
+    this.nextOrderNumber = n + 1;
     this._orders = [...this._orders, order];
     return order;
   }
@@ -139,9 +148,13 @@ export class Game implements Stateful<GameState>, Tickable {
         .flatMap((region) => [region.regionalCell, ...region.cells])
         .map((cell) => [cell.id, cell]),
     );
-    this._orderReports = this._orders.map((order) =>
-      carryOutOrder(order, cells.get(order.to)),
-    );
-    this._orders = [];
+    // Each order leaves the waiting list before it's carried out, so an
+    // unexpected error can't make the next tick repeat any.
+    this._orderReports = [];
+    for (const order of this._orders) {
+      this._orders = this._orders.slice(1);
+      const report = carryOutOrder(order, cells.get(order.to));
+      this._orderReports = [...this._orderReports, report];
+    }
   }
 }

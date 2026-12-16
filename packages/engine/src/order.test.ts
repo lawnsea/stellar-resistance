@@ -244,6 +244,44 @@ describe("orders", () => {
     expect(() => game.tick()).toThrow("bug");
   });
 
+  test("after an unexpected error, orders already carried out aren't repeated", () => {
+    vi.spyOn(Cell.prototype, "repair").mockImplementationOnce(() => {
+      throw new TypeError("bug");
+    });
+    const game = newGame();
+    game.giveOrder(order(build));
+    game.giveOrder(order(repair("damaged")));
+    const last = game.giveOrder(order(take("partial")));
+    expect(() => game.tick()).toThrow("bug");
+    expect(game.orderReports.map((r) => r.order.id)).toEqual(["order-1"]);
+    expect(game.orders).toEqual([last]);
+
+    game.tick();
+    expect(cellOf(game).operations.map((o) => o.target)).toEqual([
+      "r1-infra-1",
+      "partial",
+    ]);
+  });
+
+  test("an order's id skips those of waiting and reported orders", () => {
+    const { factions, planets } = newGame().getState();
+    const waiting = { id: "order-1", ...order(build) };
+    const reported = { id: "order-2", ...order(build) };
+    const game = new Game(
+      {
+        factions,
+        planets,
+        orders: [waiting],
+        orderReports: [
+          { order: reported, status: "carried-out", operationId: "x" },
+        ],
+      },
+      config,
+    );
+    expect(game.giveOrder(order(build)).id).toBe("order-3");
+    expect(game.giveOrder(order(build)).id).toBe("order-4");
+  });
+
   test("waiting orders and reports are saved with the game", () => {
     const game = newGame();
     game.giveOrder(order(build));
