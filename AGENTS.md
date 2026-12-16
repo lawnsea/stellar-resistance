@@ -15,6 +15,7 @@ Docs:
 - `docs/design/entities/` — entity descriptions and their APIs
 - `docs/architecture/engine/game.md` — the game, `Stateful`, and `Tickable`
 - `docs/architecture/engine/tick.md` — the tick sequence and region phases
+- `docs/architecture/engine/orders.md` — orders, the one way players and AI start actions
 - `docs/architecture/engine/engine-config.md` — global simulation settings (`EngineConfig`)
 - `docs/architecture/engine/generation.md` — seeded planet generation
 - `docs/architecture/README.md` — architecture summary and pillars

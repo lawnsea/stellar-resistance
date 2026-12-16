@@ -7,6 +7,7 @@ import {
   type InfrastructureType,
 } from "./infrastructure";
 import type { Operation, OperationType } from "./operation";
+import { OrderError } from "./order";
 import { exactSize, type Pop, type PopState } from "./pop";
 import type { Stateful, Tickable } from "./traits";
 
@@ -328,7 +329,10 @@ export class Region implements Stateful<RegionState>, Tickable {
   continueBuilding(cell: Cell, infrastructureId: string): Operation {
     const item = this.workTarget(cell, infrastructureId, "build");
     if (item.built) {
-      throw new Error(`Infrastructure ${item.id} is already built`);
+      throw new OrderError(
+        "already-built",
+        `Infrastructure ${item.id} is already built`,
+      );
     }
     return this.startWork(cell, item, "build");
   }
@@ -338,10 +342,16 @@ export class Region implements Stateful<RegionState>, Tickable {
   repair(cell: Cell, infrastructureId: string): Operation {
     const item = this.workTarget(cell, infrastructureId, "repair");
     if (!item.built) {
-      throw new Error(`Infrastructure ${item.id} isn't built yet`);
+      throw new OrderError(
+        "not-built",
+        `Infrastructure ${item.id} isn't built yet`,
+      );
     }
     if (item.condition >= 1) {
-      throw new Error(`Infrastructure ${item.id} is already intact`);
+      throw new OrderError(
+        "intact",
+        `Infrastructure ${item.id} is already intact`,
+      );
     }
     return this.startWork(cell, item, "repair");
   }
@@ -369,18 +379,21 @@ export class Region implements Stateful<RegionState>, Tickable {
       (candidate) => candidate.id === infrastructureId,
     );
     if (!item) {
-      throw new Error(
+      throw new OrderError(
+        "no-infrastructure",
         `Region ${this.id} has no infrastructure ${infrastructureId}`,
       );
     }
     this.checkCanWork(cell, item.type, verb);
     if (item.controllerId !== cell.factionId) {
-      throw new Error(
+      throw new OrderError(
+        "not-controlled",
         `Cell ${cell.id} can't ${verb} ${item.id}: its faction doesn't control it`,
       );
     }
     if (this.buildingTargets().has(item.id)) {
-      throw new Error(
+      throw new OrderError(
+        "already-worked-on",
         `Cell ${cell.id} can't ${verb} ${item.id}: an operation is already working on it`,
       );
     }
@@ -393,18 +406,23 @@ export class Region implements Stateful<RegionState>, Tickable {
     verb: OperationType,
   ): void {
     if (cell.region !== this) {
-      throw new Error(`Cell ${cell.id} isn't in region ${this.id}`);
+      throw new OrderError(
+        "not-in-region",
+        `Cell ${cell.id} isn't in region ${this.id}`,
+      );
     }
     if (
       type === "extraction" &&
       cell.factionId === this._regionalCell.factionId
     ) {
-      throw new Error(
+      throw new OrderError(
+        "not-allowed",
         `Cell ${cell.id} belongs to the planetary faction, which can't ${verb} extraction infrastructure`,
       );
     }
     if (!this.presentFactions().has(cell.factionId)) {
-      throw new Error(
+      throw new OrderError(
+        "no-presence",
         `Cell ${cell.id} can't ${verb} in region ${this.id}: its faction has no pops there`,
       );
     }

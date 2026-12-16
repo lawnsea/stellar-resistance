@@ -1,6 +1,6 @@
 # Game
 
-`Game` holds the engine's whole game state: its factions and its planets. The game and its entity classes hold their children as instances and their own data as plain, immutable objects: ticking replaces those objects rather than changing them, and `getState()` assembles the whole tree as plain data, so it can be saved or sent between web workers. Each level ticks itself: the game ticks its planets, and each planet ticks its regions. Each level ticks its children exactly once per tick of its own, so every tick's effects are applied in order across the whole game. See [tick](tick.md) for the sequence of a tick.
+`Game` holds the engine's whole game state: its factions, its planets, and the [orders](orders.md) given to cells. The game and its entity classes hold their children as instances and their own data as plain, immutable objects: ticking replaces those objects rather than changing them, and `getState()` assembles the whole tree as plain data, so it can be saved or sent between web workers. Each level ticks itself: the game ticks its planets, and each planet ticks its regions. Each level ticks its children exactly once per tick of its own, so every tick's effects are applied in order across the whole game. See [tick](tick.md) for the sequence of a tick.
 
 ## API
 
@@ -31,10 +31,17 @@ The game's plain data.
 |---|---|---|
 | `factions` | `readonly FactionState[]` | The [factions](../../design/entities/faction.md) other than the planets' planetary factions, which their planets own |
 | `planets` | `readonly PlanetState[]` | The [planets](../../design/entities/planet.md) |
+| `orders` | `readonly OrderState[]` | The [orders](orders.md) waiting for the next tick |
+| `orderReports` | `readonly OrderReport[]` | What became of the orders carried out in the last tick |
+| `nextOrderNumber` | `number` | The number in the next order's id (`order-<n>`) |
+
+### `createGame(fields: GameFields): GameState`
+
+Creates a game's data. `GameFields` is `GameState` with `orders`, `orderReports`, and `nextOrderNumber` optional; they default to none, none, and 1.
 
 ### `class Game`
 
-Implements `Stateful<GameState>` and `Tickable`. Constructed with `new Game(state, config?)`; `config` defaults to [`defaultConfig`](engine-config.md). When created, the game links each of its factions to the [cells](../../design/entities/cell.md) that name it; a cell naming a faction that isn't in the game, or its planet's planetary faction, is an error, as is [infrastructure](../../design/entities/infrastructure.md) controlled by such a faction. Each [planet](../../design/entities/planet.md) links its own planetary faction to its regional cells. Getters: `factions` and `planets`, which return [`Faction`](../../design/entities/faction.md) and [`Planet`](../../design/entities/planet.md) instances. `tick(n = 1)` advances the game n ticks, ticking each planet once per tick.
+Implements `Stateful<GameState>` and `Tickable`. Constructed with `new Game(fields, config?)`, which takes `GameFields`; `config` defaults to [`defaultConfig`](engine-config.md). When created, the game links each of its factions to the [cells](../../design/entities/cell.md) that name it; a cell naming a faction that isn't in the game, or its planet's planetary faction, is an error, as is [infrastructure](../../design/entities/infrastructure.md) controlled by such a faction. Each [planet](../../design/entities/planet.md) links its own planetary faction to its regional cells. Getters: `factions` and `planets`, which return [`Faction`](../../design/entities/faction.md) and [`Planet`](../../design/entities/planet.md) instances. `orders` and `orderReports` return the data above. `giveOrder(fields)` adds an order to those waiting for the next tick and returns it. `tick(n = 1)` advances the game n ticks, each time carrying out the waiting orders and then ticking each planet once.
 
 ### `createTestGame(): Game`
 
