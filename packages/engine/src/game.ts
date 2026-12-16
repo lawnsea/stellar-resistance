@@ -26,19 +26,30 @@ export interface GameFields extends Pick<GameState, "factions" | "planets"> {
 export function createGame(fields: GameFields): GameState {
   const orders = [...(fields.orders ?? [])];
   const orderReports = [...(fields.orderReports ?? [])];
-  // Numbered above every order given, so ids are never reused.
-  const used = [...orders, ...orderReports.map(({ order }) => order)].map(
-    ({ id }) => Number(/^order-(\d+)$/.exec(id)?.[1] ?? 0),
+  const ids = [...orders, ...orderReports.map(({ order }) => order)].map(
+    ({ id }) => id,
   );
+  const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (repeated !== undefined) {
+    throw new Error(`More than one order has the id ${repeated}`);
+  }
+  // Numbered above every order given, so ids are never reused.
+  const nextOrderNumber = ids.reduce(
+    (next, id) =>
+      Math.max(next, Number(/^order-(\d+)$/.exec(id)?.[1] ?? 0) + 1),
+    fields.nextOrderNumber ?? 1,
+  );
+  if (!Number.isSafeInteger(nextOrderNumber) || nextOrderNumber < 1) {
+    throw new Error(
+      `Next order number must be a whole number from 1 to ${Number.MAX_SAFE_INTEGER}, got ${nextOrderNumber}`,
+    );
+  }
   return {
     factions: [...fields.factions],
     planets: [...fields.planets],
     orders,
     orderReports,
-    nextOrderNumber: used.reduce(
-      (next, n) => Math.max(next, n + 1),
-      fields.nextOrderNumber ?? 1,
-    ),
+    nextOrderNumber,
   };
 }
 

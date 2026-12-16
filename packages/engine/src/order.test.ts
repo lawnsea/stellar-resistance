@@ -4,12 +4,14 @@ import {
   createCell,
   createConfig,
   createFaction,
+  createGame,
   createInfrastructure,
   createPlanet,
   createPop,
   createRegion,
   Game,
   type OrderAction,
+  type OrderReport,
 } from "./index";
 
 const config = createConfig({
@@ -332,6 +334,36 @@ describe("orders", () => {
     copy.tick(3);
     game.tick(3);
     expect(copy.getState()).toEqual(game.getState());
+  });
+
+  test("two orders with the same id are an error", () => {
+    const state = newGame().getState();
+    const one = { id: "order-1", ...order(build) };
+    const report = { order: one, status: "carried-out", operationId: "x" };
+    const message = "More than one order has the id order-1";
+    expect(() => createGame({ ...state, orders: [one, one] })).toThrow(message);
+    expect(() =>
+      createGame({
+        ...state,
+        orders: [one],
+        orderReports: [report as OrderReport],
+      }),
+    ).toThrow(message);
+  });
+
+  test.each([
+    ["not a number", { nextOrderNumber: Number.NaN }],
+    ["a fraction", { nextOrderNumber: 1.5 }],
+    ["below 1", { nextOrderNumber: 0 }],
+    [
+      "too large to count from",
+      { orders: [{ id: "order-99999999999999999999", ...order(build) }] },
+    ],
+  ])("a next order number that's %s is an error", (_, fields) => {
+    const state = newGame().getState();
+    expect(() => createGame({ ...state, ...fields })).toThrow(
+      "Next order number must be a whole number from 1",
+    );
   });
 
   test("loading a state without orders clears them", () => {
