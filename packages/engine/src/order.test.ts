@@ -290,23 +290,34 @@ describe("orders", () => {
     ]);
   });
 
-  test("an order's id skips those of waiting and reported orders", () => {
+  test("a game created with orders numbers new ones after them", () => {
     const { factions, planets } = newGame().getState();
-    const waiting = { id: "order-1", ...order(build) };
-    const reported = { id: "order-2", ...order(build) };
-    const game = new Game(
-      {
-        factions,
-        planets,
-        orders: [waiting],
-        orderReports: [
-          { order: reported, status: "carried-out", operationId: "x" },
-        ],
-      },
-      config,
-    );
-    expect(game.giveOrder(order(build)).id).toBe("order-3");
-    expect(game.giveOrder(order(build)).id).toBe("order-4");
+    const given = (id: string) => ({ id, ...order(build) });
+    const create = (nextOrderNumber?: number) =>
+      new Game(
+        {
+          factions,
+          planets,
+          orders: [given("order-2"), given("imported")],
+          orderReports: [
+            {
+              order: given("order-4"),
+              status: "carried-out",
+              operationId: "x",
+            },
+          ],
+          nextOrderNumber,
+        },
+        config,
+      );
+    const game = create();
+    // Their reports are gone after two ticks, but their numbers stay used.
+    game.tick();
+    game.tick();
+    expect(game.giveOrder(order(build)).id).toBe("order-5");
+    expect(game.giveOrder(order(build)).id).toBe("order-6");
+    expect(create(3).giveOrder(order(build)).id).toBe("order-5");
+    expect(create(9).giveOrder(order(build)).id).toBe("order-9");
   });
 
   test("waiting orders and reports are saved with the game", () => {

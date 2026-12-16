@@ -24,12 +24,21 @@ export interface GameFields extends Pick<GameState, "factions" | "planets"> {
 }
 
 export function createGame(fields: GameFields): GameState {
+  const orders = [...(fields.orders ?? [])];
+  const orderReports = [...(fields.orderReports ?? [])];
+  // Numbered above every order given, so ids are never reused.
+  const used = [...orders, ...orderReports.map(({ order }) => order)].map(
+    ({ id }) => Number(/^order-(\d+)$/.exec(id)?.[1] ?? 0),
+  );
   return {
     factions: [...fields.factions],
     planets: [...fields.planets],
-    orders: [...(fields.orders ?? [])],
-    orderReports: [...(fields.orderReports ?? [])],
-    nextOrderNumber: fields.nextOrderNumber ?? 1,
+    orders,
+    orderReports,
+    nextOrderNumber: used.reduce(
+      (next, n) => Math.max(next, n + 1),
+      fields.nextOrderNumber ?? 1,
+    ),
   };
 }
 
@@ -65,22 +74,13 @@ export class Game implements Stateful<GameState>, Tickable {
   }
 
   giveOrder(fields: OrderFields): OrderState {
-    const taken = new Set(
-      [...this._orders, ...this._orderReports.map(({ order }) => order)].map(
-        (order) => order.id,
-      ),
-    );
-    let n = this.nextOrderNumber;
-    while (taken.has(`order-${n}`)) {
-      n++;
-    }
     const order = {
-      id: `order-${n}`,
+      id: `order-${this.nextOrderNumber}`,
       from: fields.from,
       to: fields.to,
       action: { ...fields.action },
     };
-    this.nextOrderNumber = n + 1;
+    this.nextOrderNumber++;
     this._orders = [...this._orders, order];
     return order;
   }
