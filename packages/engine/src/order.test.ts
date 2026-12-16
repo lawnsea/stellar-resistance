@@ -255,12 +255,29 @@ describe("orders", () => {
     });
   });
 
-  test("an action the engine doesn't know is an error, not carried out", () => {
-    const game = newGame();
-    game.giveOrder(order({ type: "demolish" } as unknown as OrderAction));
-    expect(() => game.tick()).toThrow("Unknown order action demolish");
-    expect(game.orderReports).toEqual([]);
-  });
+  test.each([
+    ["Unknown order action demolish", { type: "demolish" }],
+    ["Unknown order action toString", { type: "toString" }],
+    [
+      "Can't order unknown infrastructure shipyard",
+      { type: "build", infrastructure: "shipyard" },
+    ],
+  ])(
+    "refuses a malformed order when it's given or loaded: %s",
+    (message, action) => {
+      const malformed = order(action as unknown as OrderAction);
+      const game = newGame();
+      expect(() => game.giveOrder(malformed)).toThrow(message);
+      expect(game.orders).toEqual([]);
+      expect(game.giveOrder(order(build)).id).toBe("order-1");
+      expect(() =>
+        createGame({
+          ...newGame().getState(),
+          orders: [{ id: "order-1", ...malformed }],
+        }),
+      ).toThrow(message);
+    },
+  );
 
   test("reports last through a call that advances several ticks", () => {
     const game = newGame(0);

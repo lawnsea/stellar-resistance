@@ -1,5 +1,5 @@
 import type { Cell } from "./cell";
-import type { InfrastructureType } from "./infrastructure";
+import { type InfrastructureType, infrastructureTypes } from "./infrastructure";
 
 export type OrderAction =
   | { readonly type: "build"; readonly infrastructure: InfrastructureType }
@@ -57,6 +57,30 @@ export class OrderError extends Error {
   }
 }
 
+const actionTypes: Readonly<Record<OrderAction["type"], true>> = {
+  build: true,
+  "continue-building": true,
+  repair: true,
+  pause: true,
+  resume: true,
+};
+
+// Checks an action's form, which a saved game from another version can get
+// wrong. Whether it can be done is left to when it's carried out.
+export function checkOrderAction(action: OrderAction): void {
+  if (!Object.hasOwn(actionTypes, action.type)) {
+    throw new Error(`Unknown order action ${action.type}`);
+  }
+  if (
+    action.type === "build" &&
+    !infrastructureTypes.includes(action.infrastructure)
+  ) {
+    throw new Error(
+      `Can't order unknown infrastructure ${action.infrastructure}`,
+    );
+  }
+}
+
 function act(cell: Cell, action: OrderAction): string {
   switch (action.type) {
     case "build":
@@ -69,13 +93,6 @@ function act(cell: Cell, action: OrderAction): string {
       return cell.pauseOperation(action.operationId).id;
     case "resume":
       return cell.resumeOperation(action.operationId).id;
-    default: {
-      // Saved games can hold actions this version doesn't have.
-      const unknown: never = action;
-      throw new Error(
-        `Unknown order action ${(unknown as { type: string }).type}`,
-      );
-    }
   }
 }
 

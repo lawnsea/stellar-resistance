@@ -2,6 +2,7 @@ import { defaultConfig, type EngineConfig } from "./config";
 import { Faction, type FactionState } from "./faction";
 import {
   carryOutOrder,
+  checkOrderAction,
   type OrderFields,
   type OrderReport,
   type OrderState,
@@ -25,6 +26,9 @@ export interface GameFields extends Pick<GameState, "factions" | "planets"> {
 
 export function createGame(fields: GameFields): GameState {
   const orders = [...(fields.orders ?? [])];
+  for (const order of orders) {
+    checkOrderAction(order.action);
+  }
   const orderReports = [...(fields.orderReports ?? [])];
   const ids = [...orders, ...orderReports.map(({ order }) => order)].map(
     ({ id }) => id,
@@ -85,6 +89,7 @@ export class Game implements Stateful<GameState>, Tickable {
   }
 
   giveOrder(fields: OrderFields): OrderState {
+    checkOrderAction(fields.action);
     const order = {
       id: `order-${this.nextOrderNumber}`,
       from: fields.from,

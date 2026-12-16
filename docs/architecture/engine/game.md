@@ -37,7 +37,7 @@ The game's plain data.
 
 ### `createGame(fields: GameFields): GameState`
 
-Creates a game's data. `GameFields` is `GameState` with `orders`, `orderReports`, and `nextOrderNumber` optional; they default to none, none, and 1. `nextOrderNumber` is raised above the number of any order given, so ids aren't reused. Throws if two orders, waiting or reported, have the same id, or if the next order number isn't a whole number from 1.
+Creates a game's data. `GameFields` is `GameState` with `orders`, `orderReports`, and `nextOrderNumber` optional; they default to none, none, and 1. `nextOrderNumber` is raised above the number of any order given, so ids aren't reused. Throws if two orders, waiting or reported, have the same id, if a waiting order's form is wrong (see [orders](orders.md)), or if the next order number isn't a whole number from 1.
 
 ### `class Game`
 
