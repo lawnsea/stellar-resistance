@@ -26,6 +26,10 @@ Outcomes arise from simulated populations' grievances, loyalties, and willingnes
 
 Violent resistance can radicalize supporters and is necessary to degrade the capability of the empire, but it also alienates potential allies and provokes repression.
 
+## Game loop
+
+See the [game loop](game-loop.md) for what playing the MVP is like, how it's won and lost, and how its systems fit together.
+
 ## Entities
 
 See [entities](entities/README.md).
