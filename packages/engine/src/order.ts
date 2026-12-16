@@ -69,6 +69,13 @@ function act(cell: Cell, action: OrderAction): string {
       return cell.pauseOperation(action.operationId).id;
     case "resume":
       return cell.resumeOperation(action.operationId).id;
+    default: {
+      // Saved games can hold actions this version doesn't have.
+      const unknown: never = action;
+      throw new Error(
+        `Unknown order action ${(unknown as { type: string }).type}`,
+      );
+    }
   }
 }
 
@@ -93,6 +100,10 @@ export function carryOutOrder(
       const { reason, message } = error;
       return { order, status: "failed", reason, message };
     }
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Order ${order.id} to cell ${order.to} hit an unexpected error: ${message}`,
+      { cause: error },
+    );
   }
 }

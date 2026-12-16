@@ -241,7 +241,23 @@ describe("orders", () => {
     });
     const game = newGame();
     game.giveOrder(order(build));
-    expect(() => game.tick()).toThrow("bug");
+    let error: unknown;
+    try {
+      game.tick();
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toMatchObject({
+      message: "Order order-1 to cell res-1 hit an unexpected error: bug",
+      cause: new TypeError("bug"),
+    });
+  });
+
+  test("an action the engine doesn't know is an error, not carried out", () => {
+    const game = newGame();
+    game.giveOrder(order({ type: "demolish" } as unknown as OrderAction));
+    expect(() => game.tick()).toThrow("Unknown order action demolish");
+    expect(game.orderReports).toEqual([]);
   });
 
   test("after an unexpected error, orders already carried out aren't repeated", () => {

@@ -120,6 +120,12 @@ describe("Game", () => {
     ).not.toThrow();
   });
 
+  test("two cells with the same id are an error", () => {
+    expect(
+      () => new Game({ factions: [faction], planets: [planet, planet] }),
+    ).toThrow("More than one cell has the id r1-cell");
+  });
+
   test("copies the factions and planets arrays", () => {
     const factions = [faction];
     const planets = [planet];
@@ -190,7 +196,12 @@ describe("tick(n) ticks each descendant once per tick", () => {
 
   test("Game ticks each planet n times, one tick at a time", () => {
     const planetTick = vi.spyOn(Planet.prototype, "tick");
-    new Game({ factions: [faction], planets: [planet, planet] }).tick(3);
+    const other = createPlanet({
+      id: "pl2",
+      name: "Aldhani",
+      regions: [createRegion({ id: "r2", type: "rural", productionCap: 1e9 })],
+    });
+    new Game({ factions: [faction], planets: [planet, other] }).tick(3);
     expect(planetTick).toHaveBeenCalledTimes(6);
     for (const call of planetTick.mock.calls) {
       expect(call[0] ?? 1).toBe(1);

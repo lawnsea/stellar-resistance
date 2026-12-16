@@ -106,8 +106,15 @@ export class Game implements Stateful<GameState>, Tickable {
     const byId = new Map(
       this._factions.map((faction) => [faction.id, faction]),
     );
+    const cellIds = new Set<string>();
     for (const planet of this._planets) {
       for (const region of planet.regions) {
+        for (const { id } of [region.regionalCell, ...region.cells]) {
+          if (cellIds.has(id)) {
+            throw new Error(`More than one cell has the id ${id}`);
+          }
+          cellIds.add(id);
+        }
         for (const cell of region.cells) {
           if (cell.factionId === planet.planetaryFaction.id) continue;
           const faction = byId.get(cell.factionId);

@@ -54,4 +54,4 @@ Every report has the `order` and a `status`. If the status is `"carried-out"`, `
 ### Adding an action
 
 1. Add it to `OrderAction`, and to `act` in `packages/engine/src/order.ts`, which calls the cell method that carries it out.
-2. In that method, throw an `OrderError` with a reason for anything the rules don't allow, before changing any state. Any other error is treated as a bug, and isn't turned into a report.
+2. In that method, throw an `OrderError` with a reason for anything the rules don't allow, before changing any state. Any other error is treated as a bug: it isn't turned into a report, and the tick throws an error naming the order, with the original as its `cause`. That order is dropped, and the ones after it stay waiting.
