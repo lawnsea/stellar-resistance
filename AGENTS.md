@@ -11,6 +11,7 @@ Stellar Resistance is a grand strategy game about building a resistance network 
 
 Docs:
 - `docs/design/README.md` — design summary and pillars, bibliography
+- `docs/design/game-loop.md` — the single-planet MVP's game loop, start, win and loss, and planned tick order
 - `docs/design/entities/` — entity descriptions and their APIs
 - `docs/architecture/engine/game.md` — the game, `Stateful`, and `Tickable`
 - `docs/architecture/engine/tick.md` — the tick sequence and region phases
