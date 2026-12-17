@@ -83,12 +83,12 @@ export class Operation implements Stateful<OperationState>, Tickable {
     );
   }
 
-  // The share of its per-tick cost it needs this tick: on its last tick, only
-  // what finishing its target takes.
   get paused(): boolean {
     return this._state.paused;
   }
 
+  // The share of its per-tick cost it needs this tick: on its last tick, only
+  // what finishing its target takes.
   get tickCost(): number {
     const { perTickCost, duration, paused } = this._state;
     if (paused) {

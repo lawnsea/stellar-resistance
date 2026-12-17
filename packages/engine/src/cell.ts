@@ -8,6 +8,7 @@ import {
   type OperationState,
   type OperationType,
 } from "./operation";
+import { OrderError } from "./order";
 import { exactSize, Pop, type PopState, withExactSize } from "./pop";
 import type { Region } from "./region";
 import type { Stateful } from "./traits";
@@ -114,7 +115,8 @@ export class Cell implements Stateful<CellState> {
     costs: OperationCosts,
   ): Operation {
     if (this._state.stockpile < costs.initialCost) {
-      throw new Error(
+      throw new OrderError(
+        "unaffordable",
         `Cell ${this.id} can't afford the initial cost of ${costs.initialCost} from its stockpile of ${this._state.stockpile}`,
       );
     }
@@ -172,23 +174,55 @@ export class Cell implements Stateful<CellState> {
 
   build(type: InfrastructureType): Operation {
     if (!this._region) {
-      throw new Error(`Cell ${this.id} isn't in a region`);
+      throw new OrderError(
+        "not-in-region",
+        `Cell ${this.id} isn't in a region`,
+      );
     }
     return this._region.build(this, type);
   }
 
   continueBuilding(infrastructureId: string): Operation {
     if (!this._region) {
-      throw new Error(`Cell ${this.id} isn't in a region`);
+      throw new OrderError(
+        "not-in-region",
+        `Cell ${this.id} isn't in a region`,
+      );
     }
     return this._region.continueBuilding(this, infrastructureId);
   }
 
   repair(infrastructureId: string): Operation {
     if (!this._region) {
-      throw new Error(`Cell ${this.id} isn't in a region`);
+      throw new OrderError(
+        "not-in-region",
+        `Cell ${this.id} isn't in a region`,
+      );
     }
     return this._region.repair(this, infrastructureId);
+  }
+
+  pauseOperation(operationId: string): Operation {
+    const operation = this.findOperation(operationId);
+    operation.pause();
+    return operation;
+  }
+
+  resumeOperation(operationId: string): Operation {
+    const operation = this.findOperation(operationId);
+    operation.resume();
+    return operation;
+  }
+
+  private findOperation(operationId: string): Operation {
+    const operation = this._operations.find((item) => item.id === operationId);
+    if (!operation) {
+      throw new OrderError(
+        "no-operation",
+        `Cell ${this.id} has no operation ${operationId}`,
+      );
+    }
+    return operation;
   }
 
   joinFaction(faction: Faction): void {

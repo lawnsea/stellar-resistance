@@ -12,7 +12,7 @@ export {
   type FactionFields,
   type FactionState,
 } from "./faction";
-export { Game, type GameState } from "./game";
+export { createGame, Game, type GameFields, type GameState } from "./game";
 export { type GenerationOptions, generatePlanets } from "./generation";
 export {
   defaultGenerationConfig,
@@ -38,6 +38,13 @@ export {
   type OperationState,
   type OperationType,
 } from "./operation";
+export type {
+  OrderAction,
+  OrderFailure,
+  OrderFields,
+  OrderReport,
+  OrderState,
+} from "./order";
 export {
   createPlanet,
   Planet,

@@ -5,7 +5,9 @@ import type { Stateful, Tickable } from "./traits";
 // short of 1.0.
 const WORK_TOLERANCE = 1e-9;
 
-export type InfrastructureType = "production" | "extraction";
+export const infrastructureTypes = ["production", "extraction"] as const;
+
+export type InfrastructureType = (typeof infrastructureTypes)[number];
 
 export interface InfrastructureState {
   readonly id: string;

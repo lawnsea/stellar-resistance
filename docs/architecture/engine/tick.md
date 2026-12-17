@@ -4,6 +4,8 @@ A tick advances the simulation one step. Ticks proceed down the hierarchy: the [
 
 Production is made at the end of one tick and consumed during the next: each tick, cells feed their pops from the income they received the tick before, then the pops produce for the tick after.
 
+At the start of a tick, before any planet ticks, the game carries out the [orders](orders.md) given since the last one, so an operation started by an order does its first work in the same tick.
+
 ## Region phases
 
 | # | Phase | Reads | Writes |
